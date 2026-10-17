@@ -1,0 +1,76 @@
+"""Factory de la aplicación Flask (Control de Finanzas Personales)."""
+import os
+from pathlib import Path
+
+from flask import Flask
+from sqlalchemy import func
+
+from .db import db
+
+RAIZ = Path(__file__).resolve().parent.parent
+
+MESES_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+            "septiembre", "octubre", "noviembre", "diciembre"]
+
+
+def crear_app(config: dict | None = None) -> Flask:
+    app = Flask(__name__)
+    (RAIZ / "data").mkdir(exist_ok=True)
+    app.config.update(
+        SECRET_KEY=os.environ.get("SECRET_KEY", "finanzas-local-sin-login"),
+        SQLALCHEMY_DATABASE_URI="sqlite:///" + (RAIZ / "data" / "finanzas.db").as_posix(),
+    )
+    if config:
+        app.config.update(config)
+
+    db.init_app(app)
+    from . import models  # noqa: F401  (registra las tablas)
+
+    from .routes import configuracion, dashboard, movimientos, programados
+    for modulo in (dashboard, movimientos, programados, configuracion):
+        app.register_blueprint(modulo.bp)
+
+    _registrar_filtros(app)
+    _registrar_contexto(app)
+
+    with app.app_context():
+        db.create_all()
+    return app
+
+
+def _registrar_filtros(app: Flask) -> None:
+    from .services import formato, uf
+
+    app.jinja_env.filters["clp"] = formato.clp
+    app.jinja_env.filters["miles"] = formato.miles
+    app.jinja_env.filters["uf_texto"] = lambda v: uf.entero_a_texto(v, uf.DECIMALES_UF)
+    app.jinja_env.filters["valor_uf_texto"] = lambda v: uf.entero_a_texto(v, uf.DECIMALES_VALOR_UF)
+    app.jinja_env.filters["tasa_texto"] = lambda v: "" if v is None else uf.entero_a_texto(v, 2)
+    app.jinja_env.filters["fecha_corta"] = lambda f: f.strftime("%d/%m/%Y") if f else ""
+    app.jinja_env.filters["dia_mes"] = lambda f: f"{f.day} {MESES_ES[f.month - 1][:3]}"
+
+    def mes_nombre(clave: str) -> str:
+        año, mes = clave.split("-")
+        return f"{MESES_ES[int(mes) - 1].capitalize()} {año}"
+
+    app.jinja_env.filters["mes_nombre"] = mes_nombre
+
+
+def _registrar_contexto(app: Flask) -> None:
+    from .models import Categoria, Cuenta, Movimiento
+    from .reloj import hoy
+    from .services import fechas
+
+    ORDEN_TIPO = {"principal": 0, "ahorro": 1, "efectivo": 2}
+
+    @app.context_processor
+    def contexto_comun():
+        cuentas = sorted(Cuenta.query.filter_by(activa=True).all(), key=lambda c: (ORDEN_TIPO.get(c.tipo, 9), c.nombre))
+        usos = dict(db.session.query(Movimiento.categoria_id, func.count(Movimiento.id)).group_by(Movimiento.categoria_id))
+        categorias = sorted(Categoria.query.filter_by(tipo="gasto", activa=True).all(),
+                            key=lambda c: (-usos.get(c.id, 0), c.nombre))
+        principal = next((c for c in cuentas if c.tipo == "principal"), cuentas[0] if cuentas else None)
+        return {
+            "cuentas_activas": cuentas, "categorias_rapido": categorias, "cuenta_principal": principal,
+            "hoy": hoy(), "mes_actual": fechas.mes_clave(hoy()),
+        }

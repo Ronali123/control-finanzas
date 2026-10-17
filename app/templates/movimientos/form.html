@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% block titulo %}{{ titulo }}{% endblock %}
+
+{% block contenido %}
+<div class="encabezado-pagina"><h1>{{ titulo }}</h1></div>
+
+<form method="post" class="panel formulario" id="form-movimiento">
+  <fieldset class="tipos">
+    <legend class="etiqueta">Tipo</legend>
+    {% for t, nombre in [('gasto','Gasto'),('ingreso','Ingreso'),('transferencia','Transferencia')] %}
+      <label class="opcion-tipo">
+        <input type="radio" name="tipo" value="{{ t }}" {{ 'checked' if valores.get('tipo') == t }} {{ 'disabled' if movimiento and movimiento.tipo != t }}>
+        <span>{{ nombre }}</span>
+      </label>
+    {% endfor %}
+  </fieldset>
+  {% if movimiento %}<input type="hidden" name="tipo" value="{{ movimiento.tipo }}">{% endif %}
+
+  <div class="rejilla-form">
+    <label class="campo">
+      <span class="etiqueta">Fecha *</span>
+      <input type="date" name="fecha" value="{{ valores.get('fecha', '') }}" required>
+    </label>
+    <label class="campo">
+      <span class="etiqueta">Monto *</span>
+      <input type="text" inputmode="numeric" data-miles name="monto" value="{{ valores.get('monto')|miles if valores.get('monto') is integer else valores.get('monto', '') }}" placeholder="$0" autocomplete="off" required>
+    </label>
+    <label class="campo" data-solo="gasto ingreso">
+      <span class="etiqueta">Categoría *</span>
+      <select name="categoria_id">
+        {% for c in categorias %}
+          <option value="{{ c.id }}" data-tipo="{{ c.tipo }}" {{ 'selected' if valores.get('categoria_id')|string == c.id|string }}>{{ c.icono }} {{ c.nombre }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="campo">
+      <span class="etiqueta" data-etiqueta-cuenta>Cuenta *</span>
+      <select name="cuenta_id" required>
+        {% for c in cuentas_activas %}
+          <option value="{{ c.id }}" {{ 'selected' if (valores.get('cuenta_id')|string == c.id|string) or (not valores.get('cuenta_id') and cuenta_principal and c.id == cuenta_principal.id) }}>{{ c.nombre }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="campo" data-solo="transferencia">
+      <span class="etiqueta">Cuenta de destino *</span>
+      <select name="cuenta_destino_id">
+        {% for c in cuentas_activas %}
+          <option value="{{ c.id }}" {{ 'selected' if valores.get('cuenta_destino_id')|string == c.id|string }}>{{ c.nombre }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="campo ancho">
+      <span class="etiqueta">Descripción</span>
+      <input type="text" name="descripcion" value="{{ valores.get('descripcion', '') }}" maxlength="200" autocomplete="off">
+    </label>
+    <label class="campo ancho">
+      <span class="etiqueta">Notas</span>
+      <input type="text" name="notas" value="{{ valores.get('notas', '') }}" maxlength="500">
+    </label>
+    <label class="campo ancho">
+      <span class="etiqueta">Etiquetas (separadas por coma)</span>
+      <input type="text" name="etiquetas" value="{{ valores.get('etiquetas', '') }}" maxlength="200">
+    </label>
+  </div>
+  <p class="ayuda" data-solo="transferencia">Las transferencias mueven dinero entre tus cuentas: no son gasto ni ingreso.</p>
+  <p class="ayuda" data-solo="gasto">Un gasto no puede tener fecha futura; para pagos futuros usa Gastos programados.</p>
+
+  <div class="acciones-form">
+    <a class="btn secundario" href="{{ url_for('movimientos.lista') }}">Cancelar</a>
+    <button class="btn primario">Guardar</button>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/movimiento_form.js') }}"></script>{% endblock %}

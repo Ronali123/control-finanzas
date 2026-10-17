@@ -1,0 +1,45 @@
+{# Macros reutilizables #}
+
+{# Monto con color: verde si es positivo, rojo si es negativo #}
+{% macro monto(valor, signo=False) -%}
+  <span class="monto {{ 'neg' if valor < 0 else 'pos' }}">{{ ('+' if signo and valor > 0 else '') ~ (valor|clp) }}</span>
+{%- endmacro %}
+
+{# Campo de formulario a partir de la especificación de configuración #}
+{% macro campo(c, valores) -%}
+  {% set val = valores.get(c.nombre, '') %}
+  <label class="campo">
+    <span class="etiqueta">{{ c.etiqueta }}{% if c.requerido %} <abbr title="Obligatorio">*</abbr>{% endif %}</span>
+    {% if c.tipo == 'select' %}
+      <select name="{{ c.nombre }}" {{ 'required' if c.requerido }}>
+        {% if not c.requerido %}<option value="">— ninguna —</option>{% endif %}
+        {% for valor, texto in c.opciones %}
+          <option value="{{ valor }}" {{ 'selected' if val|string == valor|string }}>{{ texto }}</option>
+        {% endfor %}
+      </select>
+    {% elif c.tipo == 'monto' %}
+      <input type="text" inputmode="numeric" data-miles name="{{ c.nombre }}" value="{{ val|miles if val is integer else val }}"
+             placeholder="$0" autocomplete="off" {{ 'required' if c.requerido }}>
+    {% elif c.tipo == 'decimal' %}
+      <input type="text" inputmode="decimal" name="{{ c.nombre }}" value="{{ val }}" autocomplete="off" {{ 'required' if c.requerido }}>
+    {% elif c.tipo == 'dia' %}
+      <input type="number" min="1" max="31" name="{{ c.nombre }}" value="{{ val }}" {{ 'required' if c.requerido }}>
+    {% elif c.tipo == 'numero' %}
+      <input type="number" min="0" name="{{ c.nombre }}" value="{{ val }}" {{ 'required' if c.requerido }}>
+    {% elif c.tipo == 'color' %}
+      <input type="color" name="{{ c.nombre }}" value="{{ val or '#64748b' }}">
+    {% elif c.tipo == 'date' %}
+      <input type="date" name="{{ c.nombre }}" value="{{ val }}" {{ 'required' if c.requerido }}>
+    {% else %}
+      <input type="text" name="{{ c.nombre }}" value="{{ val }}" maxlength="120" {{ 'required' if c.requerido }}>
+    {% endif %}
+    {% if c.ayuda %}<small class="ayuda">{{ c.ayuda }}</small>{% endif %}
+  </label>
+{%- endmacro %}
+
+{# Botón que envía un POST (para eliminar, reactivar, deshacer...) #}
+{% macro boton_post(url, texto, clase='', confirmar='') -%}
+  <form method="post" action="{{ url }}" class="en-linea" {% if confirmar %}data-confirmar="{{ confirmar }}"{% endif %}>
+    <button class="btn chico {{ clase }}">{{ texto }}</button>
+  </form>
+{%- endmacro %}

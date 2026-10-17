@@ -1,0 +1,114 @@
+"""Consultas que arman los datos del dashboard. Los cálculos puros viven en disponible.py."""
+from datetime import date, timedelta
+
+from sqlalchemy import func
+
+from ..db import db
+from ..models import (
+    Categoria, Credito, GastoProgramado, IngresoProgramado, InstanciaGastoProgramado, Movimiento,
+)
+from . import ajustes, fechas
+from .disponible import EntradaDisponible, calcular_disponible
+from .programados import credito_vigente, monto_estimado
+from .saldos import saldos_de_cuentas
+
+
+def _suma(consulta) -> int:
+    return consulta.scalar() or 0
+
+
+def resumen_mes(hoy: date) -> dict:
+    """Entradas y resultado del disponible real y por día para el mes de `hoy`."""
+    mes = fechas.mes_clave(hoy)
+    inicio, fin = fechas.rango_mes(mes)
+    ingresos = db.session.query(func.sum(Movimiento.monto)).filter(
+        Movimiento.tipo == "ingreso", Movimiento.fecha >= inicio, Movimiento.fecha <= fin)
+    recibidos = _suma(ingresos.filter(Movimiento.fecha <= hoy))
+    registrados_a_futuro = _suma(ingresos.filter(Movimiento.fecha > hoy))
+
+    activos = IngresoProgramado.query.filter_by(activo=True).all()
+    pendientes_de_recibir = []
+    for ip in activos:
+        ya_recibido = Movimiento.query.filter(
+            Movimiento.ingreso_programado_id == ip.id, Movimiento.fecha >= inicio, Movimiento.fecha <= fin).first()
+        if ya_recibido is None:
+            pendientes_de_recibir.append(ip)
+    esperados = registrados_a_futuro + sum(ip.monto for ip in pendientes_de_recibir)
+
+    gastado = _suma(db.session.query(func.sum(Movimiento.monto)).filter(
+        Movimiento.tipo == "gasto", Movimiento.fecha >= inicio, Movimiento.fecha <= hoy))
+    comprometido = _suma(db.session.query(func.sum(InstanciaGastoProgramado.monto_estimado)).filter(
+        InstanciaGastoProgramado.mes == mes, InstanciaGastoProgramado.estado == "pendiente"))
+
+    entrada = EntradaDisponible(
+        ingresos_recibidos=recibidos, ingresos_esperados=esperados, gastado_hasta_hoy=gastado,
+        comprometido_pendiente=comprometido, ahorro_planificado=ajustes.ahorro_mensual(),
+        hoy=hoy, proximo_ingreso=fechas.proximo_ingreso(hoy, [ip.dia for ip in activos]),
+    )
+    resultado = calcular_disponible(entrada)
+    return {
+        "mes": mes, "entrada": entrada, "resultado": resultado,
+        "ingresos_por_recibir": pendientes_de_recibir,
+        "fecha_ingreso_esperado": {
+            ip.id: fechas.fecha_en_mes(hoy.year, hoy.month, ip.dia) for ip in pendientes_de_recibir},
+    }
+
+
+def gastos_por_categoria(inicio: date, fin: date) -> list[dict]:
+    filas = (
+        db.session.query(Categoria.nombre, Categoria.color, Categoria.icono, func.sum(Movimiento.monto))
+        .join(Categoria, Categoria.id == Movimiento.categoria_id, isouter=True)
+        .filter(Movimiento.tipo == "gasto", Movimiento.fecha >= inicio, Movimiento.fecha <= fin)
+        .group_by(Movimiento.categoria_id)
+        .all()
+    )
+    datos = [
+        {"nombre": nombre or "Sin categoría", "color": color or "#94a3b8", "icono": icono or "🏷️", "total": total}
+        for nombre, color, icono, total in filas
+    ]
+    return sorted(datos, key=lambda d: d["total"], reverse=True)
+
+
+def proximos_vencimientos(hoy: date, dias: int = 10) -> list[dict]:
+    """Instancias pendientes del mes que vencen dentro de `dias` (incluye vencidas) y, cerca de fin de
+    mes, las del mes siguiente que aún no se generaron."""
+    limite = hoy + timedelta(days=dias)
+    mes = fechas.mes_clave(hoy)
+    items = []
+    pendientes = InstanciaGastoProgramado.query.filter_by(mes=mes, estado="pendiente").all()
+    for inst in pendientes:
+        venc = inst.fecha_vencimiento
+        if venc <= limite:
+            items.append({"nombre": inst.gasto_programado.nombre, "fecha": venc, "monto": inst.monto_estimado,
+                          "vencido": venc < hoy, "instancia_id": inst.id})
+    año_sig, mes_sig = fechas.mes_siguiente(hoy.year, hoy.month)
+    clave_sig = f"{año_sig:04d}-{mes_sig:02d}"
+    valor_uf = ajustes.valor_uf()
+    pendientes_ids = {i.gasto_programado_id for i in pendientes}
+    for gp in GastoProgramado.query.filter_by(activo=True).all():
+        cred = gp.credito
+        if cred is not None:
+            restantes = cred.cuotas_restantes - (1 if gp.id in pendientes_ids else 0)
+            if not cred.activo or restantes <= 0:
+                continue
+        if InstanciaGastoProgramado.query.filter_by(gasto_programado_id=gp.id, mes=clave_sig).first():
+            continue
+        venc = fechas.fecha_en_mes(año_sig, mes_sig, gp.dia_vencimiento)
+        if venc <= limite:
+            items.append({"nombre": gp.nombre, "fecha": venc, "monto": monto_estimado(gp, valor_uf),
+                          "vencido": False, "instancia_id": None})
+    return sorted(items, key=lambda i: i["fecha"])
+
+
+def ultimos_movimientos(cantidad: int = 8) -> list[Movimiento]:
+    return Movimiento.query.order_by(Movimiento.fecha.desc(), Movimiento.id.desc()).limit(cantidad).all()
+
+
+def deuda_en_creditos() -> int:
+    return _suma(db.session.query(func.sum(Credito.saldo)).filter(Credito.activo.is_(True)))
+
+
+def resumen_cuentas(cuentas) -> dict:
+    saldos = saldos_de_cuentas()
+    ahorro_total = sum(saldos[c.id] for c in cuentas if c.tipo == "ahorro")
+    return {"saldos": saldos, "ahorro_total": ahorro_total, "total": sum(saldos[c.id] for c in cuentas)}

@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import monto, boton_post %}
+{% block titulo %}Movimientos{% endblock %}
+
+{% block contenido %}
+<div class="encabezado-pagina con-acciones">
+  <h1>Movimientos</h1>
+  <div class="acciones-form">
+    <a class="btn primario" href="{{ url_for('movimientos.nuevo') }}">Nuevo movimiento</a>
+    <a class="btn secundario" href="{{ url_for('movimientos.nuevo', tipo='transferencia') }}">Transferencia</a>
+  </div>
+</div>
+
+<form method="get" class="filtros panel">
+  <label class="campo"><span class="etiqueta">Mes</span><input type="month" name="mes" value="{{ mes }}"></label>
+  <label class="campo"><span class="etiqueta">Tipo</span>
+    <select name="tipo">
+      <option value="">Todos</option>
+      {% for t, n in [('gasto','Gastos'),('ingreso','Ingresos'),('transferencia','Transferencias')] %}
+        <option value="{{ t }}" {{ 'selected' if filtros.tipo == t }}>{{ n }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="campo"><span class="etiqueta">Categoría</span>
+    <select name="categoria">
+      <option value="">Todas</option>
+      {% for c in categorias %}<option value="{{ c.id }}" {{ 'selected' if filtros.categoria|string == c.id|string }}>{{ c.icono }} {{ c.nombre }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="campo"><span class="etiqueta">Cuenta</span>
+    <select name="cuenta">
+      <option value="">Todas</option>
+      {% for c in cuentas %}<option value="{{ c.id }}" {{ 'selected' if filtros.cuenta|string == c.id|string }}>{{ c.nombre }}</option>{% endfor %}
+    </select>
+  </label>
+  <button class="btn secundario">Filtrar</button>
+</form>
+
+<section class="panel">
+  <p class="resumen-filtro">
+    <span>Ingresos: {{ monto(total_ingresos) }}</span>
+    <span>Gastos: {{ monto(-total_gastos) if total_gastos else monto(0) }}</span>
+    <span class="sub">{{ movimientos|length }} movimiento{{ '' if movimientos|length == 1 else 's' }} en {{ mes|mes_nombre }}</span>
+  </p>
+  {% if movimientos %}
+  <div class="tabla-scroll">
+  <table class="tabla">
+    <thead><tr><th>Fecha</th><th>Descripción</th><th class="no-movil">Categoría</th><th class="no-movil">Cuenta</th><th class="num">Monto</th><th></th></tr></thead>
+    <tbody>
+    {% for m in movimientos %}
+      <tr>
+        <td>{{ m.fecha|dia_mes }}</td>
+        <td>{{ m.descripcion }}{% if m.notas %}<br><small class="sub">{{ m.notas }}</small>{% endif %}
+          <br><small class="sub solo-movil">{{ m.categoria.icono ~ ' ' ~ m.categoria.nombre if m.categoria else 'Transferencia' }} · {{ m.cuenta.nombre if m.cuenta }}{{ ' → ' ~ m.cuenta_destino.nombre if m.cuenta_destino }}</small></td>
+        <td class="no-movil">{% if m.categoria %}<span class="punto" style="background: {{ m.categoria.color }}"></span>{{ m.categoria.icono }} {{ m.categoria.nombre }}{% else %}<span class="sub">Transferencia</span>{% endif %}</td>
+        <td class="no-movil">{{ m.cuenta.nombre if m.cuenta }}{{ ' → ' ~ m.cuenta_destino.nombre if m.cuenta_destino }}</td>
+        <td class="num">
+          {% if m.tipo == 'ingreso' %}{{ monto(m.monto, True) }}
+          {% elif m.tipo == 'gasto' %}{{ monto(-m.monto) }}
+          {% else %}<span class="monto neutro">{{ m.monto|clp }}</span>{% endif %}
+        </td>
+        <td class="acciones-fila">
+          <a class="btn chico secundario" href="{{ url_for('movimientos.editar', id=m.id) }}">Editar</a>
+          {{ boton_post(url_for('movimientos.eliminar', id=m.id), 'Eliminar', 'peligro', '¿Eliminar este movimiento?') }}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+    <p class="vacio">No hay movimientos con estos filtros.</p>
+  {% endif %}
+</section>
+{% endblock %}

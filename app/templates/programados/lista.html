@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import monto, boton_post %}
+{% block titulo %}Gastos programados{% endblock %}
+
+{% block contenido %}
+<div class="encabezado-pagina con-acciones">
+  <h1>Gastos programados</h1>
+  <form method="get" class="en-linea"><label class="campo en-linea"><span class="etiqueta">Mes</span>
+    <input type="month" name="mes" value="{{ mes }}" onchange="this.form.submit()"></label></form>
+</div>
+
+{% if sin_valor_uf and instancias|selectattr('monto_estimado', 'equalto', 0)|list %}
+  <div class="aviso error">Hay cuotas en UF sin valor de UF definido. <a href="{{ url_for('configuracion.seccion', clave='parametros') }}">Define el valor de la UF</a> para estimarlas.</div>
+{% endif %}
+
+<section class="panel">
+  <h2>{{ mes|mes_nombre }}</h2>
+  <p class="resumen-filtro">
+    <span>Pendiente por pagar: <strong>{{ total_pendiente|clp }}</strong></span>
+    <span>Ya pagado: <strong>{{ total_pagado|clp }}</strong></span>
+  </p>
+  {% if instancias %}
+  <div class="tabla-scroll">
+  <table class="tabla">
+    <thead><tr><th>Gasto</th><th>Vence</th><th class="num">Estimado</th><th class="num">Real</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+    {% for i in instancias %}
+      {% set gp = i.gasto_programado %}
+      <tr>
+        <td>{% if gp.categoria %}{{ gp.categoria.icono }} {% endif %}{{ gp.nombre }}
+          {% if gp.credito %}<small class="sub">· cuota {{ gp.credito.cuotas_pagadas + (0 if i.estado == 'pagado' else 1) }} de {{ gp.credito.cuotas_total }}</small>{% endif %}</td>
+        <td>{{ i.fecha_vencimiento|dia_mes }}{% if i.estado == 'pendiente' and i.fecha_vencimiento < hoy %} <span class="etiqueta-estado vencido">vencido</span>{% endif %}</td>
+        <td class="num">{{ i.monto_estimado|clp }}</td>
+        <td class="num">{% if i.monto_real is not none %}{{ i.monto_real|clp }}
+          {% if i.diferencia %}<br><small class="{{ 'neg' if i.diferencia > 0 else 'pos' }}">{{ '+' if i.diferencia > 0 }}{{ i.diferencia|clp }} vs. estimado</small>{% endif %}
+          {% else %}—{% endif %}</td>
+        <td><span class="etiqueta-estado {{ i.estado }}">{{ 'Pagado' if i.estado == 'pagado' else 'Pendiente' }}</span></td>
+        <td class="acciones-fila">
+          {% if i.estado == 'pendiente' %}
+            <details class="pagar">
+              <summary class="btn chico primario">Pagar</summary>
+              <form method="post" action="{{ url_for('programados.pagar', id=i.id) }}" class="formulario-chico desplegable">
+                <label class="campo"><span class="etiqueta">Monto real</span>
+                  <input type="text" inputmode="numeric" data-miles name="monto_real" value="{{ i.monto_estimado|miles }}" required></label>
+                <label class="campo"><span class="etiqueta">Fecha</span>
+                  <input type="date" name="fecha" value="{{ hoy.isoformat() }}" max="{{ hoy.isoformat() }}" required></label>
+                <label class="campo"><span class="etiqueta">Desde</span>
+                  <select name="cuenta_id" required>
+                    {% for c in cuentas_activas %}
+                      <option value="{{ c.id }}" {{ 'selected' if (gp.cuenta_id and c.id == gp.cuenta_id) or (not gp.cuenta_id and cuenta_principal and c.id == cuenta_principal.id) }}>{{ c.nombre }}</option>
+                    {% endfor %}
+                  </select></label>
+                <button class="btn chico primario">Confirmar pago</button>
+              </form>
+            </details>
+          {% else %}
+            {{ boton_post(url_for('programados.deshacer', id=i.id), 'Deshacer', 'secundario', '¿Deshacer este pago? Se borrará el movimiento de gasto.') }}
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+    <p class="vacio">No hay gastos programados en este mes. Crea el primero abajo o agrega un crédito en Configuración.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Lista de gastos fijos</h2>
+  <p class="ayuda">Cada gasto fijo se genera como «pendiente» al iniciar el mes. Al pagarlo, registras el monto real.</p>
+  {% if gastos %}
+  <div class="tabla-scroll">
+  <table class="tabla">
+    <thead><tr><th>Nombre</th><th>Categoría</th><th class="num">Monto</th><th>Día</th><th>Se paga desde</th><th></th></tr></thead>
+    <tbody>
+    {% for g in gastos %}
+      <tr class="{{ 'inactivo' if not g.activo }}">
+        <td>{{ g.nombre }}{% if not g.activo %} <span class="etiqueta-estado">inactivo</span>{% endif %}</td>
+        <td>{% if g.categoria %}{{ g.categoria.icono }} {{ g.categoria.nombre }}{% endif %}</td>
+        <td class="num">{{ g.monto|clp }}{% if g.credito and g.credito.moneda == 'UF' %}<br><small class="sub">{{ g.credito.cuota|uf_texto }} UF</small>{% endif %}</td>
+        <td>{{ g.dia_vencimiento }}</td>
+        <td>{{ g.cuenta.nombre if g.cuenta else '—' }}</td>
+        <td class="acciones-fila">
+          {% if g.credito %}
+            <a class="btn chico secundario" href="{{ url_for('configuracion.seccion', clave='creditos', editar=g.credito.id) }}">Crédito ›</a>
+          {% else %}
+            <a class="btn chico secundario" href="{{ url_for('programados.editar', id=g.id) }}">Editar</a>
+            {% if g.activo %}
+              {{ boton_post(url_for('programados.eliminar', id=g.id), 'Eliminar', 'peligro', '¿Eliminar este gasto fijo? Si ya tiene pagos, se desactiva y conserva su historial.') }}
+            {% else %}
+              {{ boton_post(url_for('programados.reactivar', id=g.id), 'Reactivar', 'secundario') }}
+            {% endif %}
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+
+  <h3>Agregar gasto fijo</h3>
+  <form method="post" action="{{ url_for('programados.nuevo') }}" class="formulario rejilla-form">
+    <label class="campo"><span class="etiqueta">Nombre *</span><input type="text" name="nombre" maxlength="80" required placeholder="Ej: Internet"></label>
+    <label class="campo"><span class="etiqueta">Categoría *</span>
+      <select name="categoria_id" required>{% for c in categorias %}<option value="{{ c.id }}">{{ c.icono }} {{ c.nombre }}</option>{% endfor %}</select></label>
+    <label class="campo"><span class="etiqueta">Monto mensual *</span><input type="text" inputmode="numeric" data-miles name="monto" placeholder="$0" required></label>
+    <label class="campo"><span class="etiqueta">Día de vencimiento *</span><input type="number" name="dia_vencimiento" min="1" max="31" required></label>
+    <label class="campo"><span class="etiqueta">Se paga desde</span>
+      <select name="cuenta_id"><option value="">— elegir al pagar —</option>
+        {% for c in cuentas_activas %}<option value="{{ c.id }}" {{ 'selected' if cuenta_principal and c.id == cuenta_principal.id }}>{{ c.nombre }}</option>{% endfor %}</select></label>
+    <div class="acciones-form"><button class="btn primario">Agregar</button></div>
+  </form>
+</section>
+{% endblock %}

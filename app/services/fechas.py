@@ -1,0 +1,48 @@
+"""Utilidades de fechas. Funciones puras, sin dependencias de Flask ni de la base."""
+import calendar
+from datetime import date
+
+
+def ultimo_dia_mes(año: int, mes: int) -> int:
+    return calendar.monthrange(año, mes)[1]
+
+
+def fecha_en_mes(año: int, mes: int, dia: int) -> date:
+    """Fecha del día `dia` en ese mes; si el mes es más corto, usa su último día (30 en febrero -> 28/29)."""
+    return date(año, mes, min(dia, ultimo_dia_mes(año, mes)))
+
+
+def mes_clave(f: date) -> str:
+    """'2026-10' para una fecha cualquiera de octubre de 2026."""
+    return f"{f.year:04d}-{f.month:02d}"
+
+
+def partir_mes(clave: str) -> tuple[int, int]:
+    año, mes = clave.split("-")
+    return int(año), int(mes)
+
+
+def mes_siguiente(año: int, mes: int) -> tuple[int, int]:
+    return (año + 1, 1) if mes == 12 else (año, mes + 1)
+
+
+def rango_mes(clave: str) -> tuple[date, date]:
+    """Primer y último día del mes."""
+    año, mes = partir_mes(clave)
+    return date(año, mes, 1), date(año, mes, ultimo_dia_mes(año, mes))
+
+
+def proximo_ingreso(hoy: date, dias_ingreso: list[int]) -> date:
+    """Próxima fecha de ingreso ESTRICTAMENTE posterior a hoy.
+
+    Si hoy es el día de ingreso, ese ingreso ya cuenta como recibido/esperado de este mes y el
+    próximo es el del mes siguiente. Sin ingresos configurados, se asume el primer día del mes siguiente.
+    """
+    año_sig, mes_sig = mes_siguiente(hoy.year, hoy.month)
+    if not dias_ingreso:
+        return date(año_sig, mes_sig, 1)
+    candidatos = []
+    for dia in dias_ingreso:
+        este_mes = fecha_en_mes(hoy.year, hoy.month, dia)
+        candidatos.append(este_mes if este_mes > hoy else fecha_en_mes(año_sig, mes_sig, dia))
+    return min(candidatos)

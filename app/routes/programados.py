@@ -1,0 +1,142 @@
+"""Gastos programados: plantillas (fijos), instancias mensuales y pago."""
+from flask import Blueprint, flash, redirect, render_template, request, url_for
+
+from ..db import db
+from ..models import Categoria, Cuenta, GastoProgramado, InstanciaGastoProgramado
+from ..reloj import hoy
+from ..services import ajustes, fechas, programados, validacion as v
+from ..services.validacion import ErrorValidacion
+
+bp = Blueprint("programados", __name__, url_prefix="/programados")
+
+
+def _leer(form, existente: GastoProgramado | None = None) -> dict:
+    cuenta_id = None
+    if form.get("cuenta_id"):
+        cuenta = db.session.get(Cuenta, int(form["cuenta_id"])) if form["cuenta_id"].isdigit() else None
+        if cuenta is None:
+            raise ErrorValidacion("Medio de pago: cuenta inválida.")
+        cuenta_id = cuenta.id
+    categoria = db.session.get(Categoria, int(form["categoria_id"])) if (form.get("categoria_id") or "").isdigit() else None
+    if categoria is None or categoria.tipo != "gasto":
+        raise ErrorValidacion("Categoría: elige una categoría de gasto.")
+    return {
+        "nombre": v.requerido(form.get("nombre"), "Nombre", 80),
+        "categoria_id": categoria.id,
+        "monto": v.monto(form.get("monto"), "Monto mensual"),
+        "dia_vencimiento": v.dia_del_mes(form.get("dia_vencimiento"), "Día de vencimiento"),
+        "cuenta_id": cuenta_id,
+        "tipo": "fijo",  # Fase 1: solo fijos; los variables recurrentes llegan en la Fase 2
+    }
+
+
+@bp.route("/")
+def lista():
+    mes = request.args.get("mes") or fechas.mes_clave(hoy())
+    try:
+        fechas.rango_mes(mes)
+    except ValueError:
+        mes = fechas.mes_clave(hoy())
+    if mes == fechas.mes_clave(hoy()):
+        programados.generar_instancias(mes)  # solo se generan para el mes en curso
+    instancias = (InstanciaGastoProgramado.query.filter_by(mes=mes).all())
+    instancias.sort(key=lambda i: (i.estado == "pagado", i.fecha_vencimiento))
+    pendiente = sum(i.monto_estimado for i in instancias if i.estado == "pendiente")
+    pagado = sum(i.monto_real for i in instancias if i.estado == "pagado")
+    return render_template(
+        "programados/lista.html", mes=mes, instancias=instancias, total_pendiente=pendiente, total_pagado=pagado,
+        gastos=GastoProgramado.query.order_by(GastoProgramado.activo.desc(), GastoProgramado.dia_vencimiento).all(),
+        categorias=Categoria.query.filter_by(tipo="gasto", activa=True).order_by(Categoria.nombre).all(),
+        sin_valor_uf=ajustes.valor_uf() == 0,
+    )
+
+
+@bp.route("/nuevo", methods=["POST"])
+def nuevo():
+    try:
+        db.session.add(GastoProgramado(**_leer(request.form)))
+        db.session.commit()
+        programados.generar_instancias(fechas.mes_clave(hoy()))
+        flash("Gasto fijo creado. Ya aparece como pendiente este mes.", "ok")
+    except ErrorValidacion as error:
+        flash(str(error), "error")
+    return redirect(url_for("programados.lista"))
+
+
+@bp.route("/<int:id>/editar", methods=["GET", "POST"])
+def editar(id: int):
+    gasto = db.get_or_404(GastoProgramado, id)
+    if gasto.credito is not None:
+        flash("Esta cuota pertenece a un crédito: edítala en Configuración → Créditos.", "error")
+        return redirect(url_for("programados.lista"))
+    if request.method == "POST":
+        try:
+            for campo, valor in _leer(request.form, gasto).items():
+                setattr(gasto, campo, valor)
+            # las instancias pendientes toman el nuevo monto; las pagadas quedan como están
+            for inst in gasto.instancias:
+                if inst.estado == "pendiente":
+                    inst.monto_estimado = gasto.monto
+            db.session.commit()
+            flash("Gasto fijo actualizado.", "ok")
+            return redirect(url_for("programados.lista"))
+        except ErrorValidacion as error:
+            flash(str(error), "error")
+    return render_template(
+        "programados/form.html", gasto=gasto, valores=request.form if request.method == "POST" else None,
+        categorias=Categoria.query.filter_by(tipo="gasto", activa=True).order_by(Categoria.nombre).all())
+
+
+@bp.route("/<int:id>/eliminar", methods=["POST"])
+def eliminar(id: int):
+    gasto = db.get_or_404(GastoProgramado, id)
+    if gasto.credito is not None:
+        flash("Esta cuota pertenece a un crédito: gestiónala en Configuración → Créditos.", "error")
+        return redirect(url_for("programados.lista"))
+    for inst in list(gasto.instancias):
+        if inst.estado == "pendiente":
+            db.session.delete(inst)
+    pagadas = [i for i in gasto.instancias if i.estado == "pagado"]
+    if pagadas:
+        gasto.activo = False  # hay historial de pagos: se desactiva en vez de borrar
+        flash("Gasto fijo desactivado (conserva su historial de pagos).", "ok")
+    else:
+        db.session.delete(gasto)
+        flash("Gasto fijo eliminado.", "ok")
+    db.session.commit()
+    return redirect(url_for("programados.lista"))
+
+
+@bp.route("/<int:id>/reactivar", methods=["POST"])
+def reactivar(id: int):
+    gasto = db.get_or_404(GastoProgramado, id)
+    if gasto.credito is None:
+        gasto.activo = True
+        db.session.commit()
+        programados.generar_instancias(fechas.mes_clave(hoy()))
+        flash("Gasto fijo reactivado.", "ok")
+    return redirect(url_for("programados.lista"))
+
+
+@bp.route("/instancia/<int:id>/pagar", methods=["POST"])
+def pagar(id: int):
+    inst = db.get_or_404(InstanciaGastoProgramado, id)
+    try:
+        cuenta = db.session.get(Cuenta, int(request.form.get("cuenta_id") or 0))
+        if cuenta is None or not cuenta.activa:
+            raise ErrorValidacion("Cuenta: elige desde qué cuenta pagas.")
+        fecha_pago = v.fecha(request.form.get("fecha") or hoy().isoformat(), "Fecha de pago")
+        if fecha_pago > hoy():
+            raise ErrorValidacion("Fecha de pago: no puede ser futura.")
+        programados.pagar_instancia(inst, v.monto(request.form.get("monto_real"), "Monto real"), fecha_pago, cuenta.id)
+        flash(f"«{inst.gasto_programado.nombre}» pagado.", "ok")
+    except (ErrorValidacion, programados.ErrorNegocio) as error:
+        flash(str(error), "error")
+    return redirect(request.referrer or url_for("programados.lista"))
+
+
+@bp.route("/instancia/<int:id>/deshacer", methods=["POST"])
+def deshacer(id: int):
+    programados.deshacer_pago(db.get_or_404(InstanciaGastoProgramado, id))
+    flash("Pago deshecho: vuelve a quedar pendiente.", "ok")
+    return redirect(request.referrer or url_for("programados.lista"))

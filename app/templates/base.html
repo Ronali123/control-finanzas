@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Finanzas{% endblock %} · Control de finanzas</title>
+  <script>
+    /* Aplica el tema guardado antes de pintar, para evitar el parpadeo */
+    try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.tema = t; } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+  {% set ep = request.endpoint or '' %}
+  <header class="barra">
+    <a class="marca" href="{{ url_for('dashboard.index') }}">💰 Finanzas</a>
+    <nav class="menu" aria-label="Navegación principal">
+      <a href="{{ url_for('dashboard.index') }}" class="{{ 'activo' if ep.startswith('dashboard') }}">Dashboard</a>
+      <a href="{{ url_for('movimientos.lista') }}" class="{{ 'activo' if ep.startswith('movimientos') }}">Movimientos</a>
+      <a href="{{ url_for('programados.lista') }}" class="{{ 'activo' if ep.startswith('programados') }}">Gastos programados</a>
+      <a href="{{ url_for('configuracion.indice') }}" class="{{ 'activo' if ep.startswith('configuracion') }}">Configuración</a>
+    </nav>
+    <button class="btn tema" id="alternar-tema" type="button" aria-label="Cambiar entre modo claro y oscuro" title="Modo claro / oscuro">◐</button>
+  </header>
+
+  <main class="contenedor">
+    {% with mensajes = get_flashed_messages(with_categories=true) %}
+      {% for categoria, texto in mensajes %}
+        <div class="aviso {{ categoria }}" role="{{ 'alert' if categoria == 'error' else 'status' }}">{{ texto }}</div>
+      {% endfor %}
+    {% endwith %}
+    {% block contenido %}{% endblock %}
+  </main>
+
+  {# Registro rápido: botón flotante + diálogo (monto, categoría, cuenta) #}
+  <button class="fab" id="abrir-rapido" type="button" aria-haspopup="dialog">+ Gasto</button>
+  <dialog id="dialogo-rapido" aria-labelledby="titulo-rapido">
+    <form method="post" action="{{ url_for('movimientos.rapido') }}" class="formulario">
+      <h2 id="titulo-rapido">Registrar gasto</h2>
+      <label class="campo grande">
+        <span class="etiqueta">Monto</span>
+        <input type="text" inputmode="numeric" data-miles name="monto" placeholder="$0" autocomplete="off" required id="rapido-monto">
+      </label>
+      <label class="campo">
+        <span class="etiqueta">Categoría</span>
+        <select name="categoria_id" required>
+          {% for c in categorias_rapido %}<option value="{{ c.id }}">{{ c.icono }} {{ c.nombre }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="campo">
+        <span class="etiqueta">Cuenta</span>
+        <select name="cuenta_id" required>
+          {% for c in cuentas_activas %}<option value="{{ c.id }}" {{ 'selected' if cuenta_principal and c.id == cuenta_principal.id }}>{{ c.nombre }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="campo">
+        <span class="etiqueta">Descripción (opcional)</span>
+        <input type="text" name="descripcion" maxlength="200" autocomplete="off">
+      </label>
+      <label class="campo">
+        <span class="etiqueta">Fecha</span>
+        <input type="date" name="fecha" value="{{ hoy.isoformat() }}" max="{{ hoy.isoformat() }}" required>
+      </label>
+      <div class="acciones-form">
+        <button type="button" class="btn secundario" id="cerrar-rapido">Cancelar</button>
+        <button class="btn primario">Guardar gasto</button>
+      </div>
+      <p class="ayuda"><a href="{{ url_for('movimientos.nuevo') }}">Más opciones (ingreso, transferencia, notas)</a></p>
+    </form>
+  </dialog>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import campo, boton_post %}
+{% block titulo %}Configuración · {{ s.titulo }}{% endblock %}
+
+{% block contenido %}
+<div class="encabezado-pagina"><h1>Configuración</h1></div>
+
+<nav class="pestanas" aria-label="Secciones de configuración">
+  {% for x in secciones %}
+    <a href="{{ url_for('configuracion.seccion', clave=x.clave) }}" class="{{ 'activo' if x.clave == s.clave }}">{{ x.titulo }}</a>
+  {% endfor %}
+</nav>
+
+<section class="panel">
+  <h2>{{ s.titulo }}</h2>
+  {% if s.ayuda %}<p class="ayuda">{{ s.ayuda }}</p>{% endif %}
+
+  {% if not s.solo_formulario %}
+    {% if filas %}
+    <div class="tabla-scroll">
+    <table class="tabla">
+      <thead><tr>{% for col in s.columnas %}<th>{{ col }}</th>{% endfor %}<th></th></tr></thead>
+      <tbody>
+      {% for f in filas %}
+        <tr class="{{ 'inactivo' if not f.activo }}">
+          {% for celda in f.celdas %}
+            {% if celda is string %}<td>{{ celda }}</td>{% else %}<td class="{{ celda[1] }}">{{ celda[0] }}</td>{% endif %}
+          {% endfor %}
+          <td class="acciones-fila">
+            <a class="btn chico secundario" href="{{ url_for('configuracion.seccion', clave=s.clave, editar=f.id) }}">Editar</a>
+            {% if f.activo %}
+              {{ boton_post(url_for('configuracion.eliminar', clave=s.clave, id=f.id), 'Eliminar', 'peligro',
+                            '¿Eliminar? Si ya tiene movimientos o pagos, se archivará y conservará su historial.') }}
+            {% else %}
+              {{ boton_post(url_for('configuracion.reactivar', clave=s.clave, id=f.id), 'Reactivar', 'secundario') }}
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+      <p class="vacio">Aún no hay registros. Agrega el primero abajo.</p>
+    {% endif %}
+    <h3>{{ 'Editar' if editando else 'Agregar' }}</h3>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('configuracion.guardar', clave=s.clave) }}" class="formulario rejilla-form">
+    {% if editando %}<input type="hidden" name="id" value="{{ editando.id if editando.id is defined else editando.clave }}">{% endif %}
+    {% for c in campos %}{{ campo(c, valores) }}{% endfor %}
+    <div class="acciones-form">
+      {% if editando %}<a class="btn secundario" href="{{ url_for('configuracion.seccion', clave=s.clave) }}">Cancelar</a>{% endif %}
+      <button class="btn primario">{{ 'Guardar cambios' if (editando or s.solo_formulario) else 'Agregar' }}</button>
+    </div>
+  </form>
+</section>
+{% endblock %}
