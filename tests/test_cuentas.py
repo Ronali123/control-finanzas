@@ -97,3 +97,36 @@ def test_validaciones_de_cuenta(base):
         seccion.guardar(None, form(saldo_inicial="abc"))
     with pytest.raises(ErrorValidacion, match="Tipo"):
         seccion.guardar(None, form(tipo="inventado"))
+
+
+def test_al_editar_una_cuenta_el_monto_escrito_es_el_saldo_actual(base):
+    """Con movimientos de por medio, lo que el usuario escribe debe ser lo que ve como saldo actual."""
+    efectivo = Cuenta(nombre="Efectivo", tipo="efectivo", saldo_inicial=20_000)
+    db.session.add(efectivo)
+    db.session.flush()
+    db.session.add_all([
+        Movimiento(fecha=date(2026, 10, 2), monto=30_000, tipo="transferencia", descripcion="t",
+                   cuenta_id=base["principal"].id, cuenta_destino_id=efectivo.id),
+        Movimiento(fecha=date(2026, 10, 7), monto=8_000, tipo="gasto", descripcion="Feria", cuenta_id=efectivo.id),
+    ])
+    db.session.commit()
+    assert saldos_de_cuentas()[efectivo.id] == 42_000        # 20.000 + 30.000 - 8.000
+    assert seccion.valores(efectivo)["saldo_inicial"] == 42_000   # el formulario muestra el saldo actual
+
+    seccion.guardar(efectivo, form(nombre="Efectivo", tipo="efectivo", saldo_inicial="50.000"))
+    db.session.commit()
+    assert saldos_de_cuentas()[efectivo.id] == 50_000        # justo lo que se escribió
+    assert efectivo.saldo_inicial == 28_000                  # 50.000 - 22.000 de movimientos
+
+
+def test_al_crear_una_cuenta_el_monto_es_el_saldo_inicial(base):
+    seccion.guardar(None, form(nombre="Tenpo", saldo_inicial="75.000"))
+    db.session.commit()
+    nueva = Cuenta.query.filter_by(nombre="Tenpo").one()
+    assert nueva.saldo_inicial == 75_000 and saldos_de_cuentas()[nueva.id] == 75_000
+
+
+def test_se_puede_dejar_el_saldo_actual_en_cero_aunque_haya_movimientos(base):
+    seccion.guardar(base["ahorro"], form(nombre="Ahorro", tipo="ahorro", saldo_inicial="0"))
+    db.session.commit()
+    assert saldos_de_cuentas()[base["ahorro"].id] == 0

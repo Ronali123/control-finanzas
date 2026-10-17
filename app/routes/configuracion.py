@@ -65,7 +65,7 @@ class Seccion:
     def filas(self) -> list[dict]:
         return []
 
-    def campos(self) -> list[dict]:
+    def campos(self, obj=None) -> list[dict]:
         return []
 
     def valores(self, obj) -> dict:
@@ -102,19 +102,22 @@ class Cuentas(Seccion):
                              (clp(saldos[c.id]), "neg" if saldos[c.id] < 0 else "pos"),
                              "Activa" if c.activa else "Archivada"], c.activa) for c in cuentas]
 
-    def campos(self):
+    def campos(self, obj=None):
         return [
             campo("nombre", "Nombre", requerido=True),
             campo("banco", "Banco o institución"),
             campo("tipo", "Tipo", "select", [(t, ETIQUETA_TIPO_CUENTA[t]) for t in TIPOS_CUENTA], True,
                   "Solo puede haber una cuenta principal."),
-            campo("saldo_inicial", "Saldo inicial", "monto", ayuda="Lo que tenía la cuenta al empezar a usar la app."),
+            campo("saldo_inicial", "Saldo actual" if obj else "Saldo inicial", "monto",
+                  ayuda=("Escribe cuánto dinero hay hoy en la cuenta; se ajusta el saldo inicial para que cuadre."
+                         if obj else "Lo que tiene la cuenta hoy, al empezar a usarla en la app.")),
         ]
 
     def valores(self, obj):
         if obj is None:
             return {"tipo": "ahorro", "saldo_inicial": "0"}
-        return {"nombre": obj.nombre, "banco": obj.banco or "", "tipo": obj.tipo, "saldo_inicial": obj.saldo_inicial}
+        return {"nombre": obj.nombre, "banco": obj.banco or "", "tipo": obj.tipo,
+                "saldo_inicial": saldos_de_cuentas().get(obj.id, obj.saldo_inicial)}
 
     def guardar(self, obj, form):
         nombre = v.requerido(form.get("nombre"), "Nombre", 80)
@@ -134,6 +137,10 @@ class Cuentas(Seccion):
         if nueva:
             obj = Cuenta()
             db.session.add(obj)
+        if not nueva:
+            # el monto escrito es el saldo ACTUAL: se ajusta el saldo inicial restando lo que ya movieron los movimientos
+            movido = saldos_de_cuentas().get(obj.id, obj.saldo_inicial) - obj.saldo_inicial
+            saldo_inicial = saldo_inicial - movido
         obj.nombre, obj.banco, obj.tipo, obj.saldo_inicial = nombre, banco, tipo, saldo_inicial
         return ("Cuenta creada." if nueva else "Cuenta actualizada.") + aviso
 
@@ -174,7 +181,7 @@ class Categorias(Seccion):
                              clp(c.presupuesto_sugerido) if c.presupuesto_sugerido else "—",
                              "Activa" if c.activa else "Archivada"], c.activa) for c in cats]
 
-    def campos(self):
+    def campos(self, obj=None):
         return [
             campo("nombre", "Nombre", requerido=True),
             campo("tipo", "Tipo", "select", [(t, t.capitalize()) for t in TIPOS_CATEGORIA], True),
@@ -236,7 +243,7 @@ class Tarjetas(Seccion):
                              f"{uf.entero_a_texto(t.tasa_interes_mensual, 2)} %" if t.tasa_interes_mensual is not None else "—",
                              "Activa" if t.activa else "Archivada"], t.activa) for t in tarjetas]
 
-    def campos(self):
+    def campos(self, obj=None):
         return [
             campo("nombre", "Nombre", requerido=True),
             campo("banco", "Banco"),
@@ -307,7 +314,7 @@ class Creditos(Seccion):
                                       f"{c.cuotas_pagadas} de {c.cuotas_total}", clp(c.saldo), estado], c.activo))
         return filas
 
-    def campos(self):
+    def campos(self, obj=None):
         return [
             campo("nombre", "Nombre", requerido=True),
             campo("tipo", "Tipo", "select", [(t, t.capitalize()) for t in TIPOS_CREDITO], True),
@@ -411,7 +418,7 @@ class Ingresos(Seccion):
                              "Activo" if i.activo else "Archivado"], i.activo)
                 for i in sorted(IngresoProgramado.query.all(), key=lambda i: (not i.activo, i.dia))]
 
-    def campos(self):
+    def campos(self, obj=None):
         categorias = Categoria.query.filter_by(tipo="ingreso", activa=True).order_by(Categoria.nombre).all()
         return [
             campo("nombre", "Nombre", requerido=True),
@@ -465,7 +472,7 @@ class Parametros(Seccion):
              "escribe su valor cuando quieras actualizar las cuotas en UF.")
     solo_formulario = True
 
-    def campos(self):
+    def campos(self, obj=None):
         fecha = ajustes.obtener(ajustes.VALOR_UF_FECHA)
         return [
             campo("ahorro_mensual", "Ahorro mensual planificado", "monto",
@@ -508,7 +515,7 @@ def _obtener(clave):
 def _render(seccion, valores, editando=None):
     return render_template(
         "configuracion/seccion.html", secciones=SECCIONES.values(), s=seccion, filas=seccion.filas(),
-        campos=seccion.campos(), valores=valores, editando=editando)
+        campos=seccion.campos(editando), valores=valores, editando=editando)
 
 
 @bp.route("/")
