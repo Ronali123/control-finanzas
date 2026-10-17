@@ -26,8 +26,8 @@ def crear_app(config: dict | None = None) -> Flask:
     db.init_app(app)
     from . import models  # noqa: F401  (registra las tablas)
 
-    from .routes import configuracion, dashboard, movimientos, programados
-    for modulo in (dashboard, movimientos, programados, configuracion):
+    from .routes import configuracion, dashboard, movimientos, programados, tarjetas
+    for modulo in (dashboard, movimientos, programados, tarjetas, configuracion):
         app.register_blueprint(modulo.bp)
 
     _registrar_filtros(app)
@@ -35,6 +35,8 @@ def crear_app(config: dict | None = None) -> Flask:
 
     with app.app_context():
         db.create_all()
+        from .migraciones import migrar
+        migrar(db.engine)  # agrega columnas nuevas a bases creadas con versiones anteriores
     return app
 
 
@@ -57,7 +59,7 @@ def _registrar_filtros(app: Flask) -> None:
 
 
 def _registrar_contexto(app: Flask) -> None:
-    from .models import Categoria, Cuenta, Movimiento
+    from .models import Categoria, Cuenta, Movimiento, TarjetaCredito
     from .reloj import hoy
     from .services import fechas
 
@@ -70,7 +72,8 @@ def _registrar_contexto(app: Flask) -> None:
         categorias = sorted(Categoria.query.filter_by(tipo="gasto", activa=True).all(),
                             key=lambda c: (-usos.get(c.id, 0), c.nombre))
         principal = next((c for c in cuentas if c.tipo == "principal"), cuentas[0] if cuentas else None)
+        tarjetas_activas = TarjetaCredito.query.filter_by(activa=True).order_by(TarjetaCredito.nombre).all()
         return {
-            "cuentas_activas": cuentas, "categorias_rapido": categorias, "cuenta_principal": principal,
+            "tarjetas_activas": tarjetas_activas, "cuentas_activas": cuentas, "categorias_rapido": categorias, "cuenta_principal": principal,
             "hoy": hoy(), "mes_actual": fechas.mes_clave(hoy()),
         }

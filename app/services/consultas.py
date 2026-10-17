@@ -7,7 +7,7 @@ from ..db import db
 from ..models import (
     Categoria, Credito, GastoProgramado, IngresoProgramado, InstanciaGastoProgramado, Movimiento,
 )
-from . import ajustes, fechas
+from . import ajustes, fechas, tarjetas
 from .disponible import EntradaDisponible, calcular_disponible
 from .programados import credito_vigente, monto_estimado
 from .saldos import saldos_de_cuentas
@@ -35,9 +35,11 @@ def resumen_mes(hoy: date) -> dict:
             pendientes_de_recibir.append(ip)
     esperados = registrados_a_futuro + sum(ip.monto for ip in pendientes_de_recibir)
 
-    gastado = _suma(db.session.query(func.sum(Movimiento.monto)).filter(
+    # tarjetas: las cuotas 2, 3... que se facturan este mes (la compra al contado y la 1.ª cuota ya son gasto registrado)
+    cuotas = tarjetas.tarjetas_del_mes(mes, hoy)
+    gastado = cuotas.gastado + _suma(db.session.query(func.sum(Movimiento.monto)).filter(
         Movimiento.tipo == "gasto", Movimiento.fecha >= inicio, Movimiento.fecha <= hoy))
-    comprometido = _suma(db.session.query(func.sum(InstanciaGastoProgramado.monto_estimado)).filter(
+    comprometido = cuotas.comprometido + _suma(db.session.query(func.sum(InstanciaGastoProgramado.monto_estimado)).filter(
         InstanciaGastoProgramado.mes == mes, InstanciaGastoProgramado.estado == "pendiente"))
 
     entrada = EntradaDisponible(
@@ -47,29 +49,38 @@ def resumen_mes(hoy: date) -> dict:
     )
     resultado = calcular_disponible(entrada)
     return {
-        "mes": mes, "entrada": entrada, "resultado": resultado,
+        "mes": mes, "entrada": entrada, "resultado": resultado, "tarjetas": cuotas,
         "ingresos_por_recibir": pendientes_de_recibir,
         "fecha_ingreso_esperado": {
             ip.id: fechas.fecha_en_mes(hoy.year, hoy.month, ip.dia) for ip in pendientes_de_recibir},
     }
 
 
-def gastos_por_categoria(inicio: date, fin: date) -> list[dict]:
+def gastos_por_categoria(inicio: date, fin: date, extra: dict | None = None) -> list[dict]:
+    """Gasto por categoría del rango. `extra` suma montos por categoria_id (cuotas de tarjeta ya facturadas)."""
     filas = (
-        db.session.query(Categoria.nombre, Categoria.color, Categoria.icono, func.sum(Movimiento.monto))
+        db.session.query(Categoria.id, Categoria.nombre, Categoria.color, Categoria.icono, func.sum(Movimiento.monto))
         .join(Categoria, Categoria.id == Movimiento.categoria_id, isouter=True)
         .filter(Movimiento.tipo == "gasto", Movimiento.fecha >= inicio, Movimiento.fecha <= fin)
         .group_by(Movimiento.categoria_id)
         .all()
     )
     datos = [
-        {"nombre": nombre or "Sin categoría", "color": color or "#94a3b8", "icono": icono or "🏷️", "total": total}
-        for nombre, color, icono, total in filas
+        {"id": categoria_id, "nombre": nombre or "Sin categoría", "color": color or "#94a3b8", "icono": icono or "🏷️",
+         "total": total}
+        for categoria_id, nombre, color, icono, total in filas
     ]
+    for categoria_id, monto in (extra or {}).items():
+        existente = next((d for d in datos if d["id"] == categoria_id), None)
+        if existente:
+            existente["total"] += monto
+        else:
+            cat = db.session.get(Categoria, categoria_id)
+            datos.append({"id": categoria_id, "nombre": cat.nombre, "color": cat.color, "icono": cat.icono, "total": monto})
     return sorted(datos, key=lambda d: d["total"], reverse=True)
 
 
-def proximos_vencimientos(hoy: date, dias: int = 10) -> list[dict]:
+def proximos_vencimientos(hoy: date, dias: int = 10, resumenes_tarjetas=()) -> list[dict]:
     """Instancias pendientes del mes que vencen dentro de `dias` (incluye vencidas) y, cerca de fin de
     mes, las del mes siguiente que aún no se generaron."""
     limite = hoy + timedelta(days=dias)
@@ -97,6 +108,11 @@ def proximos_vencimientos(hoy: date, dias: int = 10) -> list[dict]:
         if venc <= limite:
             items.append({"nombre": gp.nombre, "fecha": venc, "monto": monto_estimado(gp, valor_uf),
                           "vencido": False, "instancia_id": None})
+    for r in resumenes_tarjetas:  # pagos de tarjeta: estados ya cerrados con saldo por pagar
+        for f in r.filas:
+            if f.clase == "cerrado" and f.pendiente > 0 and f.periodo.pagar_hasta <= limite:
+                items.append({"nombre": f"Pagar tarjeta {r.tarjeta.nombre}", "fecha": f.periodo.pagar_hasta,
+                              "monto": f.pendiente, "vencido": f.vencido, "instancia_id": None, "estimado": not f.tiene_real})
     return sorted(items, key=lambda i: i["fecha"])
 
 

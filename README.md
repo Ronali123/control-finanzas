@@ -6,14 +6,14 @@ Aplicación web **local** (Flask + SQLite) para responder una sola pregunta:
 
 Sin login, sin servicios externos: todo corre en `http://127.0.0.1:5000` y los datos viven en `data/finanzas.db`.
 
-## Estado: Fase 1 (MVP) terminada
+## Estado
 
-Incluye: cuentas (principal, ahorro, efectivo), categorías, ingresos, gastos, transferencias, gastos fijos
-programados, **créditos hipotecario y de consumo** (cuota en pesos o en UF), ficha de tarjetas de crédito,
-registro rápido (botón flotante «+ Gasto»), y el dashboard con **disponible real** y **disponible por día**.
-
-Pendiente: variables recurrentes con estimación y presupuesto (Fase 2), tarjetas completas (Fase 3), metas, reportes y
-gráficos (Fase 4), importación/exportación, respaldos y alertas (Fase 5).
+- **Fase 1 (MVP): terminada.** Cuentas, categorías, ingresos, gastos, transferencias, gastos fijos programados, créditos
+  hipotecario y de consumo (cuota en pesos o en UF), registro rápido y dashboard con disponible real y por día.
+- **Fase 3 (tarjetas de crédito): terminada.** Periodos de facturación que varían, compras al contado y en cuotas, avances,
+  estimación del monto facturado, pago sin intereses, estados de cuenta reales, intereses y comisiones, proyección de cuotas.
+- Pendiente: Fase 2 (variables recurrentes con estimación y presupuesto), Fase 4 (metas, reportes y gráficos) y
+  Fase 5 (importación/exportación, respaldos y alertas).
 
 ## Cómo usarla
 
@@ -26,8 +26,8 @@ python -m venv .venv                      # una sola vez
 ```
 
 - `python seed.py --reset` **borra la base** y recarga los datos de ejemplo.
-- Para empezar con tus datos reales: no ejecutes el seed (o hazlo con `--reset` y luego edita/elimina lo que sobre en
-  Configuración). Si la base está vacía, parte creando tu cuenta principal en *Configuración → Cuentas*.
+- Si ya tienes datos de una versión anterior, **no necesitas hacer nada**: al arrancar, la app agrega sola las columnas y tablas
+  nuevas sin tocar lo que ya cargaste (`app/migraciones.py`). Aun así, antes de actualizar conviene copiar `data/finanzas.db`.
 - Variables opcionales: `PORT` (puerto, por defecto 5000) y `DEBUG=1`.
 - Si cambias plantillas o código con el servidor corriendo, reinícialo (sin `DEBUG` no recarga solo).
 
@@ -35,44 +35,72 @@ python -m venv .venv                      # una sola vez
 
 | Pantalla | Para qué sirve |
 |---|---|
-| **Dashboard** | Disponible real y por día, cómo se calcula, ingresos esperados (con «Marcar recibido»), torta por categoría, próximos vencimientos (10 días), cuentas, deuda en créditos y últimos movimientos. |
-| **Movimientos** | Lista filtrable por mes, tipo, categoría y cuenta; crear, editar y eliminar gastos, ingresos y transferencias. |
-| **Gastos programados** | Pendientes y pagados del mes (con «Pagar»: monto real, fecha y cuenta; «Deshacer»), y la lista de gastos fijos. |
-| **Configuración** | Cuentas y bancos, categorías, tarjetas, créditos, ingresos recurrentes y parámetros (ahorro mensual y valor de la UF). |
-| **+ Gasto** (botón flotante) | Registro rápido: monto, categoría, cuenta; la fecha es hoy. |
+| **Dashboard** | Disponible real y por día, cómo se calcula, ingresos esperados, **pagar la tarjeta sin intereses**, torta por categoría, próximos vencimientos (incluye pagos de tarjeta), cuentas, deudas y últimos movimientos. |
+| **Movimientos** | Lista filtrable; crear, editar y borrar gastos, ingresos y transferencias. En un gasto eliges **Pagar con: Cuenta o Tarjeta** (contado o en cuotas). |
+| **Gastos programados** | Pendientes y pagados del mes (con «Pagar»: monto real, fecha y cuenta; «Deshacer») y la lista de gastos fijos. |
+| **Tarjetas** | Cupo, qué pagar para no tener intereses, periodos de facturación (estimado vs. real), pago de la tarjeta, cuotas de los próximos 12 meses, compras, avances y costos. |
+| **Configuración** | Cuentas, categorías, tarjetas (tasas y CAE), créditos, ingresos recurrentes y parámetros. |
+| **+ Gasto** (botón flotante) | Registro rápido: monto, categoría, cuenta o tarjeta (contado o cuotas); la fecha es hoy. |
+
+## Tarjetas de crédito: cómo funciona
+
+La idea es poder comprar con la tarjeta, dejar tu plata en cuentas que rinden y **pagar antes de la fecha límite sin intereses**.
+
+- **Tres montos, con los nombres de tu estado de cuenta:** *pago facturado* (lo que evita intereses si lo pagas hasta «pagar
+  hasta»), *pago total* (deuda completa) y *pago mínimo*. El mínimo solo se anota como dato: no hay botón para pagarlo y, si
+  pagas menos del facturado, la app avisa cuánto queda y el interés aproximado.
+- **Los periodos varían:** no hay un día de cierre fijo. Cada periodo es un registro con **desde, hasta (corte) y pagar hasta**
+  que escribes tú, como los ves en la app de tu banco (carga el mes actual y el siguiente). Lo que falte se estima a partir del
+  periodo vecino y se marca **«estimado»**; nunca se muestra como dato real. Las fechas se pueden corregir y las compras se
+  reubican solas.
+- **Una compra cae en el primer periodo cuyo corte es igual o posterior a su fecha.** En cuotas, la cuota 1 va a ese periodo y
+  las siguientes a los que vienen.
+- **Monto facturado estimado** = compras al contado y cuotas del periodo + cuotas de avances + saldo sin pagar del estado
+  anterior (solo si ya venció su plazo) + interés rotativo aproximado (saldo × tasa mensual). No replica el cálculo del banco:
+  cuando ingresas el estado real, la app muestra la **diferencia** contra su estimación.
+- **Cupo:** utilizado = deuda inicial + compras (precio) + avances − pagos; disponible = total − utilizado. Se muestra junto al
+  cupo que informa el banco para que los compares.
+- **CAE** (Carga Anual Equivalente): el costo total anual de un crédito, para compararlos. Solo informativo, por modalidad
+  (rotativo, compras en cuotas y avance), igual que las tasas mensuales.
 
 ## Reglas de negocio implementadas
 
 - **Disponible real del mes** = ingresos (recibidos + esperados) − gastado hasta hoy − comprometido pendiente − ahorro planificado.
-  En la Fase 1 el comprometido son los gastos programados sin pagar (fijos y cuotas de créditos); cuotas de tarjeta y pago
-  de tarjeta pendiente valen 0 hasta la Fase 3.
 - **Disponible por día** = disponible real ÷ días desde hoy (inclusive) hasta el día anterior al próximo ingreso (mínimo 1).
   Si hoy es el día de ingreso, el próximo es el del mes siguiente; si el mes es más corto que el día configurado (30 en
   febrero) se usa su último día. Un disponible negativo se divide truncando hacia cero.
-- **Ingresos esperados:** un ingreso recurrente cuenta como esperado hasta que lo marcas como recibido (entonces cuenta
-  como recibido, no dos veces).
-- **Gasto fijo:** se genera «pendiente» al iniciar el mes. Al pagarlo se crea el gasto real; si el monto difiere del
-  estimado se muestra la diferencia. «Deshacer» o borrar ese movimiento lo deja pendiente otra vez.
-- **Transferencias** entre cuentas no son gasto ni ingreso.
-- **Créditos:** la cuota se genera cada mes como gasto pendiente (categorías «Crédito hipotecario» / «Crédito de consumo»);
-  la cuota completa es gasto (no se separa capital de interés). Cada pago suma una cuota pagada; al llegar al total deja de
-  generar cuotas. El saldo lo actualizas tú desde tu cartola. Las cuotas en UF se estiman con el valor de la UF que escribas
-  en *Parámetros* (no se consulta por internet).
-- **Eliminar:** si el registro (cuenta, categoría, tarjeta, crédito, ingreso recurrente) ya tiene historial, se **archiva**
+- **Ingresos esperados:** un ingreso recurrente cuenta como esperado hasta que lo marcas como recibido.
+- **Gasto fijo:** se genera «pendiente» al iniciar el mes; al pagarlo se crea el gasto real y se muestra la diferencia.
+  «Deshacer» o borrar ese movimiento lo deja pendiente otra vez.
+- **Transferencias** no son gasto ni ingreso. **Créditos:** la cuota completa es gasto (categorías «Crédito hipotecario» y
+  «Crédito de consumo»); cuotas en UF se estiman con el valor de la UF que escribas en *Parámetros*.
+- **Tarjetas, sin doble conteo.** Cada pesos se cuenta una sola vez:
+  - la **compra al contado y la primera cuota** son gasto el día de la compra (así baja tu disponible de inmediato);
+  - las **cuotas 2, 3…** son gasto en el mes en que se facturan y, mientras el corte no llega, «comprometido» del mes;
+  - el **interés** de una compra con interés y los **intereses y comisiones** del estado de cuenta van a «Costos financieros»;
+  - el **pago de la tarjeta no es gasto**: baja la cuenta y la deuda;
+  - un **avance no es gasto ni ingreso**: el dinero entra a una cuenta y se devuelve en cuotas (sus cuotas del mes cuentan
+    como comprometido).
+- **Eliminar:** si el registro (cuenta, categoría, tarjeta, crédito, ingreso recurrente) tiene historial, se **archiva**
   (conserva el historial, desaparece de listas y totales, se puede reactivar); si no, se borra. Una cuenta con saldo no se
-  elimina, y siempre existe exactamente una cuenta principal.
+  elimina y siempre existe exactamente una cuenta principal. Una compra con tarjeta se elimina completa, con todas sus cuotas.
+- Al **editar una cuenta**, el monto que escribes es el **saldo actual**; la app ajusta el saldo inicial para que cuadre.
 
-## Decisiones de la Fase 1 (revisables)
+## Decisiones (revisables)
 
-- Mes **calendario** para ingresos, gastos y comprometido; el saldo que sobra de un mes **no** se arrastra al disponible.
-- Un **gasto no puede tener fecha futura** (para pagos futuros se usan los gastos programados): así el «gastado hasta hoy» y
-  el «comprometido» nunca se solapan ni dejan gastos fuera de la fórmula.
-- Se agregó `Movimiento.cuenta_destino_id` (destino de una transferencia) y el modelo `IngresoProgramado` (ingresos
-  recurrentes), además de `Credito` y la tabla `Configuracion` (ahorro mensual, valor de la UF).
-- `TarjetaCredito` solo tiene la ficha en esta fase; `Movimiento.tarjeta_id` y el tipo `pago_tarjeta` están reservados.
-- Montos siempre como enteros (CLP). La UF se guarda en diezmilésimas de UF y su valor en centésimas de peso; la tasa de
-  interés en centésimas de %.
-- Sin protección CSRF ni login: la app está pensada para uso personal en `localhost`.
+- Mes **calendario** para ingresos, gastos y comprometido; lo que sobra de un mes **no** se arrastra al siguiente.
+- Un **gasto no puede tener fecha futura** (los pagos futuros van en gastos programados).
+- **Compra al contado en la fecha de compra, no en la de facturación:** para que el disponible baje cuando de verdad
+  comprometes la plata. Si una compra se factura el mes siguiente, igual pesa solo en el mes en que la hiciste. Las cuotas
+  siguientes sí van al mes de su facturación.
+- Los movimientos de tarjeta **no se editan**: se borran y se vuelven a registrar (así sus cuotas y periodos no se desfasan).
+- El valor de la cuota de una compra se escribe como lo informa el banco; si suma más que el precio, se marca «con interés»
+  y la diferencia se reparte en partes iguales entre las cuotas.
+- Modelos agregados a los 10 del `CLAUDE.md`: `Credito`, `IngresoProgramado`, `Configuracion` y el tipo de movimiento `avance`;
+  `Movimiento` tiene además `cuenta_destino_id`, `compra_tarjeta_id` y `estado_cuenta_id`. `EstadoCuentaTarjeta` hace de
+  calendario de periodos: se crea de antemano con sus fechas y se completa con los datos reales.
+- Montos siempre enteros (CLP). La UF se guarda en diezmilésimas y su valor en centésimas de peso; tasas y CAE en centésimas de %.
+- Sin protección CSRF ni login: pensada para uso personal en `localhost`.
 
 ## Estructura
 
@@ -80,12 +108,14 @@ python -m venv .venv                      # una sola vez
 app/
   __init__.py          factory de Flask, filtros y contexto común
   models.py            modelos SQLAlchemy
+  migraciones.py       agrega columnas nuevas a bases antiguas (sin borrar datos)
   reloj.py             fecha de «hoy» (configurable para pruebas)
-  routes/              dashboard, movimientos, programados, configuracion
-  services/            cálculos y lógica (sin Flask): disponible, fechas, uf, saldos, programados, consultas, ...
+  routes/              dashboard, movimientos, programados, tarjetas, configuracion
+  services/            cálculos y lógica (sin Flask): disponible, fechas, uf, saldos, programados, consultas,
+                       tarjetas_calculo (puro) y tarjetas (con base de datos)
   templates/  static/  Jinja2, CSS propio, JavaScript vanilla y Chart.js 4.4.4 (copia local)
-tests/                 pytest (cálculo del disponible, programados, cuentas, validaciones, rutas)
+tests/                 pytest: cálculo del disponible, tarjetas, programados, cuentas, validaciones, rutas, migración
 seed.py  run.py  requirements.txt
 ```
 
-Los cálculos financieros viven solo en `app/services/` (`disponible.py` y `fechas.py` son funciones puras).
+Los cálculos financieros viven solo en `app/services/` (`disponible.py`, `fechas.py` y `tarjetas_calculo.py` son funciones puras).

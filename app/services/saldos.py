@@ -1,7 +1,8 @@
 """Saldos de cuentas.
 
 `calcular_saldos` es una función pura; `saldos_de_cuentas` la alimenta desde la base.
-Las transferencias mueven plata entre cuentas y NO son gasto ni ingreso.
+Las transferencias mueven plata entre cuentas y NO son gasto ni ingreso. Un pago de tarjeta baja la cuenta de origen;
+un avance sube la cuenta de destino.
 """
 from sqlalchemy import func
 
@@ -16,7 +17,9 @@ def calcular_saldos(saldos_iniciales: dict[int, int], movimientos) -> dict[int, 
         if tipo == "ingreso" and cuenta_id in saldos:
             saldos[cuenta_id] += monto
         elif tipo in ("gasto", "pago_tarjeta") and cuenta_id in saldos:
-            saldos[cuenta_id] -= monto
+            saldos[cuenta_id] -= monto   # un gasto con tarjeta no trae cuenta: no toca ningún saldo
+        elif tipo == "avance" and cuenta_id in saldos:
+            saldos[cuenta_id] += monto   # el avance deposita dinero (no es ingreso) y queda como deuda de la tarjeta
         elif tipo == "transferencia":
             if cuenta_id in saldos:
                 saldos[cuenta_id] -= monto

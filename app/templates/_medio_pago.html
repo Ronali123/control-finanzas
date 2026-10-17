@@ -1,0 +1,46 @@
+{# «Pagar con»: una cuenta o una tarjeta (y, si es tarjeta, contado o en cuotas).
+   Se incluye en el registro rápido y en el formulario de gasto. `valores` trae lo ya escrito (si existe). #}
+{% set v = valores if valores is defined and valores else {} %}
+{% set medio = v.get('medio') or 'cuenta' %}
+{% set permitir_tarjeta = tarjetas_activas and movimiento is not defined or tarjetas_activas and not movimiento %}
+<fieldset class="medio-pago" data-medio-pago>
+  <legend class="etiqueta">Pagar con</legend>
+  {% if permitir_tarjeta %}
+  <div class="tipos">
+    <label class="opcion-tipo"><input type="radio" name="medio" value="cuenta" {{ 'checked' if medio == 'cuenta' }}><span>Cuenta</span></label>
+    <label class="opcion-tipo"><input type="radio" name="medio" value="tarjeta" {{ 'checked' if medio == 'tarjeta' }}><span>Tarjeta</span></label>
+  </div>
+  {% endif %}
+
+  <label class="campo" data-medio="cuenta">
+    <span class="etiqueta">Cuenta *</span>
+    <select name="cuenta_id" required>
+      {% for c in cuentas_activas %}
+        <option value="{{ c.id }}" {{ 'selected' if (v.get('cuenta_id')|string == c.id|string) or (not v.get('cuenta_id') and cuenta_principal and c.id == cuenta_principal.id) }}>{{ c.nombre }}</option>
+      {% endfor %}
+    </select>
+  </label>
+
+  {% if permitir_tarjeta %}
+  <div data-medio="tarjeta" {{ 'hidden' if medio != 'tarjeta' }}>
+    <label class="campo">
+      <span class="etiqueta">Tarjeta *</span>
+      <select name="tarjeta_id">
+        {% for t in tarjetas_activas %}<option value="{{ t.id }}" {{ 'selected' if v.get('tarjeta_id')|string == t.id|string }}>{{ t.nombre }}</option>{% endfor %}
+      </select>
+    </label>
+    <div class="tipos">
+      <label class="opcion-tipo"><input type="radio" name="forma" value="contado" {{ 'checked' if (v.get('forma') or 'contado') == 'contado' }}><span>Contado</span></label>
+      <label class="opcion-tipo"><input type="radio" name="forma" value="cuotas" {{ 'checked' if v.get('forma') == 'cuotas' }}><span>En cuotas</span></label>
+    </div>
+    <div class="cuotas-fila" data-cuotas hidden>
+      <label class="campo"><span class="etiqueta">N° de cuotas</span>
+        <input type="number" name="cuotas" min="2" max="60" value="{{ v.get('cuotas') or 3 }}"></label>
+      <label class="campo"><span class="etiqueta">Valor de la cuota</span>
+        <input type="text" inputmode="numeric" data-miles name="valor_cuota" value="{{ v.get('valor_cuota', '') }}" autocomplete="off"></label>
+      <label class="casilla"><input type="checkbox" name="con_interes" {{ 'checked' if v.get('con_interes') }}> Con interés</label>
+      <p class="ayuda" style="grid-column: 1 / -1">El valor de la cuota se calcula solo; corrígelo si tu banco cobra otro (con interés).</p>
+    </div>
+  </div>
+  {% endif %}
+</fieldset>

@@ -30,12 +30,12 @@
   <article class="kpi">
     <span class="kpi-titulo">− Gastado hasta hoy</span>
     <strong>{{ e.gastado_hasta_hoy|clp }}</strong>
-    <small>Gastos registrados este mes</small>
+    <small>Gastos registrados este mes{% if cuotas_tarjeta.gastado %} (incluye {{ cuotas_tarjeta.gastado|clp }} de cuotas de tarjeta ya facturadas){% endif %}</small>
   </article>
   <article class="kpi">
     <span class="kpi-titulo">− Comprometido pendiente</span>
     <strong>{{ e.comprometido_pendiente|clp }}</strong>
-    <small>Gastos programados sin pagar <a href="{{ url_for('programados.lista') }}">ver</a></small>
+    <small>Gastos programados sin pagar{% if cuotas_tarjeta.comprometido %} + {{ cuotas_tarjeta.comprometido|clp }} en cuotas de tarjeta{% endif %} <a href="{{ url_for('programados.lista') }}">ver</a></small>
   </article>
   <article class="kpi">
     <span class="kpi-titulo">− Ahorro planificado</span>
@@ -67,6 +67,43 @@
 </section>
 {% endif %}
 
+{% if resumenes_tarjetas %}
+<section class="panel">
+  <h2>Pagar la tarjeta sin intereses</h2>
+  <p class="ayuda">La meta es pagar el <strong>pago facturado</strong> hasta la fecha «pagar hasta». El pago mínimo no se recomienda: lo que queda se arrastra al mes siguiente con intereses.</p>
+  {% for r in resumenes_tarjetas %}
+  <div class="bloque-tarjeta">
+    <div class="fila-info"><strong>💳 {{ r.tarjeta.nombre }}</strong></div>
+    {% if r.sin_periodos %}
+      <p class="ayuda">Aún no cargas las fechas de tus periodos de facturación: <a href="{{ url_for('tarjetas.index') }}#tarjeta-{{ r.tarjeta.id }}">ingrésalas aquí</a> para saber cuándo pagar.</p>
+    {% else %}
+      <ul class="lista">
+        <li><div class="fila-info"><span>Estados cerrados por pagar</span>
+            <span class="sub">{% if r.proximo_pago %}pagar hasta el {{ r.proximo_pago.periodo.pagar_hasta|fecha_corta }}
+              ({% if r.proximo_pago.dias_para_pagar >= 0 %}en {{ r.proximo_pago.dias_para_pagar }} días{% else %}venció hace {{ -r.proximo_pago.dias_para_pagar }} días{% endif %}){% if not r.proximo_pago.tiene_real %} · monto estimado{% endif %}{% else %}nada pendiente{% endif %}</span></div>
+          <span class="derecha">{{ r.por_pagar_cerrados|clp }}</span></li>
+        {% if r.en_curso %}
+        <li><div class="fila-info"><span>Periodo en curso (estimado)</span>
+            <span class="sub">cierra el {{ r.en_curso.periodo.hasta|fecha_corta }} · se paga hasta el {{ r.en_curso.periodo.pagar_hasta|fecha_corta }}{% if r.en_curso.periodo.estimado %} · fechas estimadas{% endif %}</span></div>
+          <span class="derecha">{{ r.acumulado_en_curso|clp }}</span></li>
+        {% endif %}
+        <li><div class="fila-info"><strong>Total para no pagar intereses</strong></div>
+          <span class="derecha"><strong>{{ r.total_sin_intereses|clp }}</strong></span></li>
+      </ul>
+      {% if principal %}
+        {% set sobra = saldo_principal - r.total_sin_intereses %}
+        <p class="sub">Tu cuenta principal tiene {{ saldo_principal|clp }}:
+          {% if sobra >= 0 %}<span class="pos">te sobran {{ sobra|clp }}</span> después de pagar.
+          {% else %}<span class="neg">te faltan {{ (-sobra)|clp }}</span>. <a href="{{ url_for('movimientos.nuevo', tipo='transferencia', monto=-sobra) }}">Transferir desde un ahorro</a>{% endif %}</p>
+      {% endif %}
+      {% if r.falta_proximo %}<p class="sub">Falta cargar el periodo del próximo mes.</p>{% endif %}
+    {% endif %}
+    <p class="sub"><a href="{{ url_for('tarjetas.index') }}#tarjeta-{{ r.tarjeta.id }}">Ver tarjeta y registrar pago</a></p>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
 <div class="dos-columnas">
   <section class="panel">
     <h2>Gasto del mes por categoría</h2>
@@ -95,7 +132,7 @@
         <li>
           <div class="fila-info">
             <strong>{{ item.nombre }}</strong>
-            <span class="sub">{% if item.vencido %}<span class="etiqueta-estado vencido">vencido</span> {% endif %}{{ item.fecha|dia_mes }}</span>
+            <span class="sub">{% if item.vencido %}<span class="etiqueta-estado vencido">vencido</span> {% endif %}{{ item.fecha|dia_mes }}{% if item.estimado %} · monto estimado{% endif %}</span>
           </div>
           <span class="derecha">{{ item.monto|clp }}</span>
         </li>
@@ -121,6 +158,10 @@
       {% endfor %}
     </ul>
     <p class="pie-panel">Ahorro acumulado: <strong>{{ cuentas_resumen.ahorro_total|clp }}</strong></p>
+    {% if deuda_tarjetas %}
+      <p class="pie-panel">Deuda en tarjetas (estimada): <strong>{{ deuda_tarjetas|clp }}</strong>
+        <a href="{{ url_for('tarjetas.index') }}">ver</a></p>
+    {% endif %}
     {% if creditos %}
       <p class="pie-panel">Deuda en créditos ({{ creditos }}): <strong>{{ deuda_creditos|clp }}</strong>
         <a href="{{ url_for('configuracion.seccion', clave='creditos') }}">ver</a></p>
@@ -135,7 +176,7 @@
       <li>
         <div class="fila-info">
           <strong>{{ m.categoria.icono ~ ' ' if m.categoria }}{{ m.descripcion }}</strong>
-          <span class="sub">{{ m.fecha|dia_mes }} · {{ m.cuenta.nombre if m.cuenta }}{{ ' → ' ~ m.cuenta_destino.nombre if m.cuenta_destino }}</span>
+          <span class="sub">{{ m.fecha|dia_mes }} · {% if m.tarjeta and not m.cuenta %}💳 {{ m.tarjeta.nombre }}{% else %}{{ m.cuenta.nombre if m.cuenta }}{{ ' → ' ~ m.cuenta_destino.nombre if m.cuenta_destino }}{% endif %}</span>
         </div>
         <span class="derecha">
           {% if m.tipo == 'ingreso' %}{{ monto(m.monto, True) }}

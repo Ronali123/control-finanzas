@@ -33,7 +33,8 @@
         {% endfor %}
       </select>
     </label>
-    <label class="campo">
+    <div class="campo ancho" data-solo="gasto">{% include '_medio_pago.html' %}</div>
+    <label class="campo" data-solo="ingreso transferencia">
       <span class="etiqueta" data-etiqueta-cuenta>Cuenta *</span>
       <select name="cuenta_id" required>
         {% for c in cuentas_activas %}

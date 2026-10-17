@@ -2,14 +2,16 @@
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from ..db import db
-from ..models import Categoria, Cuenta, IngresoProgramado, Movimiento
+from ..models import Categoria, CompraTarjeta, Cuenta, IngresoProgramado, Movimiento, TarjetaCredito
 from ..reloj import hoy
-from ..services import fechas, programados, validacion as v
+from ..services import fechas, programados, tarjetas, validacion as v
+from ..services.programados import ErrorNegocio
 from ..services.validacion import ErrorValidacion
 
 bp = Blueprint("movimientos", __name__, url_prefix="/movimientos")
 
 TIPOS_FORMULARIO = ("gasto", "ingreso", "transferencia")
+TIPOS_FILTRO = TIPOS_FORMULARIO + ("pago_tarjeta", "avance")
 
 
 def _cuenta_activa(valor, campo: str, actual: int | None = None) -> Cuenta:
@@ -44,6 +46,8 @@ def leer_formulario(form, existente: Movimiento | None = None) -> dict:
         "etiquetas": v.opcional(form.get("etiquetas"), "Etiquetas", 200),
         "categoria_id": None, "cuenta_destino_id": None,
     }
+    if tipo == "gasto" and (form.get("medio") or "cuenta") == "tarjeta":
+        return {"compra": _leer_compra_con_tarjeta(form, datos, existente)}
     origen = _cuenta_activa(form.get("cuenta_id"), "Cuenta" if tipo != "transferencia" else "Cuenta de origen",
                             existente.cuenta_id if existente else None)
     datos["cuenta_id"] = origen.id
@@ -62,12 +66,61 @@ def leer_formulario(form, existente: Movimiento | None = None) -> dict:
     return datos
 
 
+def _leer_compra_con_tarjeta(form, datos: dict, existente) -> dict:
+    """Gasto pagado con tarjeta: contado o en cuotas. Devuelve lo que necesita `tarjetas.registrar_compra`."""
+    if existente is not None:
+        raise ErrorValidacion("Un gasto ya registrado no puede cambiarse a tarjeta: bórralo y regístralo de nuevo.")
+    texto = str(form.get("tarjeta_id") or "")
+    tarjeta = db.session.get(TarjetaCredito, int(texto)) if texto.isdigit() else None
+    if tarjeta is None or not tarjeta.activa:
+        raise ErrorValidacion("Tarjeta: elige una tarjeta.")
+    forma = v.una_de(form.get("forma") or "contado", "Forma de pago", ("contado", "cuotas"))
+    cuotas, valor_cuota = 1, 0
+    if forma == "cuotas":
+        cuotas = v.entero(form.get("cuotas"), "Número de cuotas", 2, tarjetas.MAX_CUOTAS)
+        if (form.get("valor_cuota") or "").strip():
+            valor_cuota = v.monto(form.get("valor_cuota"), "Valor de la cuota")
+        else:
+            valor_cuota = datos["monto"] // cuotas  # sin dato del banco: cuotas iguales, sin interés
+    categoria = _categoria(form.get("categoria_id"), "gasto")
+    descripcion = v.opcional(form.get("descripcion"), "Descripción", 200) or categoria.nombre
+    return {"tarjeta": tarjeta, "fecha": datos["fecha"], "descripcion": descripcion, "categoria": categoria,
+            "monto_total": datos["monto"], "num_cuotas": cuotas, "valor_cuota": valor_cuota,
+            "con_interes": str(form.get("con_interes") or "").lower() in ("on", "1", "true", "si")}
+
+
+def _guardar(datos: dict, texto: str) -> None:
+    """Guarda lo que devolvió `leer_formulario` (movimiento simple o compra con tarjeta) y avisa al usuario."""
+    compra = datos.get("compra")
+    if compra is None:
+        db.session.add(Movimiento(**datos))
+        db.session.commit()
+        flash(texto, "ok")
+        return
+    resultado = tarjetas.registrar_compra(**compra)
+    mensaje = "Compra con tarjeta registrada."
+    cargo = resultado.primer_cargo
+    if cargo is not None:
+        p = cargo.periodo
+        mensaje += f" Se factura el {p.hasta:%d/%m/%Y} y se paga hasta el {p.pagar_hasta:%d/%m/%Y}."
+        if p.estimado:
+            mensaje += " Esas fechas son estimadas: confirma tus periodos en Tarjetas."
+    else:
+        mensaje += " Aún no hay periodos de facturación: ingresa sus fechas en Tarjetas para saber cuándo pagar."
+    flash(mensaje, "ok")
+    if resultado.excede_cupo:
+        flash("Ojo: esta compra supera el cupo disponible estimado de la tarjeta.", "info")
+
+
 def _valores_formulario(m: Movimiento | None) -> dict:
     if m is None:
         # en una transferencia nueva, el destino sugerido es la primera cuenta que no sea la principal
         otra = Cuenta.query.filter(Cuenta.activa.is_(True), Cuenta.tipo != "principal").order_by(Cuenta.tipo, Cuenta.nombre).first()
-        return {"tipo": request.args.get("tipo", "gasto"), "fecha": hoy().isoformat(),
-                "cuenta_destino_id": otra.id if otra else ""}
+        valores = {"tipo": request.args.get("tipo", "gasto"), "fecha": hoy().isoformat(),
+                   "cuenta_destino_id": otra.id if otra else ""}
+        if request.args.get("monto", "").isdigit():  # p. ej. desde Tarjetas: «transferir lo que falta»
+            valores["monto"] = int(request.args["monto"])
+        return valores
     return {
         "tipo": m.tipo, "fecha": m.fecha.isoformat(), "monto": m.monto, "descripcion": m.descripcion,
         "categoria_id": m.categoria_id, "cuenta_id": m.cuenta_id, "cuenta_destino_id": m.cuenta_destino_id,
@@ -91,7 +144,7 @@ def lista():
     if filtros["cuenta"].isdigit():
         cid = int(filtros["cuenta"])
         consulta = consulta.filter((Movimiento.cuenta_id == cid) | (Movimiento.cuenta_destino_id == cid))
-    if filtros["tipo"] in TIPOS_FORMULARIO:
+    if filtros["tipo"] in TIPOS_FILTRO:
         consulta = consulta.filter(Movimiento.tipo == filtros["tipo"])
     movimientos = consulta.order_by(Movimiento.fecha.desc(), Movimiento.id.desc()).all()
     return render_template(
@@ -107,11 +160,9 @@ def lista():
 def nuevo():
     if request.method == "POST":
         try:
-            db.session.add(Movimiento(**leer_formulario(request.form)))
-            db.session.commit()
-            flash("Movimiento guardado.", "ok")
+            _guardar(leer_formulario(request.form), "Movimiento guardado.")
             return redirect(url_for("movimientos.lista"))
-        except ErrorValidacion as error:
+        except (ErrorValidacion, ErrorNegocio) as error:
             flash(str(error), "error")
         valores = request.form
     else:
@@ -125,6 +176,9 @@ def editar(id: int):
     movimiento = db.get_or_404(Movimiento, id)
     if programados.instancia_de_movimiento(movimiento.id) is not None:
         flash("Este movimiento viene de un gasto programado. Para cambiarlo, deshaz el pago en Gastos programados y vuelve a pagarlo.", "error")
+        return redirect(url_for("movimientos.lista"))
+    if not movimiento.editable:
+        flash("Los movimientos de tarjeta no se editan aquí: bórralo y regístralo de nuevo, o corrige el estado de cuenta en Tarjetas.", "error")
         return redirect(url_for("movimientos.lista"))
     if request.method == "POST":
         try:
@@ -149,6 +203,11 @@ def eliminar(id: int):
     if instancia is not None:
         programados.deshacer_pago(instancia)  # el gasto programado vuelve a quedar pendiente
         flash("Pago deshecho: el gasto programado quedó pendiente otra vez.", "ok")
+    elif movimiento.compra_tarjeta_id is not None:
+        tarjetas.eliminar_compra(db.session.get(CompraTarjeta, movimiento.compra_tarjeta_id))
+        flash("Compra con tarjeta eliminada (con todas sus cuotas).", "ok")
+    elif movimiento.estado_cuenta_id is not None and movimiento.tipo == "gasto":
+        flash("Estos intereses y comisiones vienen de un estado de cuenta: cámbialos en Tarjetas.", "error")
     else:
         db.session.delete(movimiento)
         db.session.commit()
@@ -163,10 +222,8 @@ def rapido():
     form["tipo"] = "gasto"
     form["fecha"] = form.get("fecha") or hoy().isoformat()
     try:
-        db.session.add(Movimiento(**leer_formulario(form)))
-        db.session.commit()
-        flash("Gasto registrado.", "ok")
-    except ErrorValidacion as error:
+        _guardar(leer_formulario(form), "Gasto registrado.")
+    except (ErrorValidacion, ErrorNegocio) as error:
         flash(str(error), "error")
     return redirect(request.referrer or url_for("dashboard.index"))
 

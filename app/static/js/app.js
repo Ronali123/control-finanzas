@@ -37,6 +37,61 @@
     input.addEventListener('input', function () { formatearMiles(input); });
   });
 
+  // --- «Pagar con»: cuenta o tarjeta; contado o cuotas ---
+  function formatoMiles(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+
+  function aplicarMedioPago(caja) {
+    var elegido = caja.querySelector('input[name="medio"]:checked');
+    var medio = elegido ? elegido.value : 'cuenta';
+    var forma = caja.querySelector('input[name="forma"]:checked');
+    forma = forma ? forma.value : 'contado';
+    caja.querySelectorAll('[data-medio]').forEach(function (bloque) {
+      var visible = bloque.dataset.medio === medio;
+      bloque.hidden = !visible;
+      bloque.querySelectorAll('select, input').forEach(function (c) { c.disabled = !visible; });
+    });
+    var cuotas = caja.querySelector('[data-cuotas]');
+    if (cuotas) {
+      var ver = medio === 'tarjeta' && forma === 'cuotas';
+      cuotas.hidden = !ver;
+      cuotas.querySelectorAll('input').forEach(function (c) { c.disabled = !ver; });
+    }
+  }
+  window.aplicarMedioPago = aplicarMedioPago;
+
+  function configurarCuotas(caja) {
+    var form = caja.closest('form');
+    if (!form) return;
+    var monto = form.querySelector('[name="monto"]');
+    var n = caja.querySelector('[name="cuotas"]');
+    var valor = caja.querySelector('[name="valor_cuota"]');
+    var interes = caja.querySelector('[name="con_interes"]');
+    if (!monto || !n || !valor) return;
+    function num(el) { return parseInt((el.value || '').replace(/\D/g, ''), 10) || 0; }
+    function revisarInteres() {
+      if (interes) interes.checked = num(valor) * num(n) > num(monto) + num(n);  // cuotas que suman más que el precio
+    }
+    function sugerir() {
+      if (valor.dataset.manual !== '1') {
+        var m = num(monto), c = num(n);
+        valor.value = m && c ? formatoMiles(Math.round(m / c)) : '';
+      }
+      revisarInteres();
+    }
+    valor.addEventListener('input', function () { valor.dataset.manual = '1'; revisarInteres(); });
+    monto.addEventListener('input', sugerir);
+    n.addEventListener('input', sugerir);
+    if (!valor.value) sugerir();
+  }
+
+  document.querySelectorAll('[data-medio-pago]').forEach(function (caja) {
+    caja.querySelectorAll('input[name="medio"], input[name="forma"]').forEach(function (radio) {
+      radio.addEventListener('change', function () { aplicarMedioPago(caja); });
+    });
+    configurarCuotas(caja);
+    aplicarMedioPago(caja);
+  });
+
   // --- confirmación antes de acciones destructivas ---
   document.querySelectorAll('form[data-confirmar]').forEach(function (form) {
     form.addEventListener('submit', function (e) {

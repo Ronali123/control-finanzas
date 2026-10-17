@@ -33,6 +33,10 @@
       var actual = categoria.options[categoria.selectedIndex];
       if (!actual || actual.disabled) categoria.value = primeraValida ? primeraValida.value : '';
     }
+    // al mostrar/ocultar bloques se reactivaron todos sus campos: reaplica «Pagar con»
+    if (window.aplicarMedioPago) {
+      form.querySelectorAll('[data-medio-pago]').forEach(function (caja) { window.aplicarMedioPago(caja); });
+    }
     if (etiquetaCuenta) {
       etiquetaCuenta.textContent = tipo === 'transferencia' ? 'Cuenta de origen *' : 'Cuenta *';
     }

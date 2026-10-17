@@ -8,7 +8,8 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 
 from ..db import db
 from ..models import (
-    Categoria, Credito, Cuenta, GastoProgramado, IngresoProgramado, InstanciaGastoProgramado, Movimiento,
+    Categoria, CompraTarjeta, Credito, Cuenta, EstadoCuentaTarjeta, GastoProgramado, IngresoProgramado,
+    InstanciaGastoProgramado, Movimiento,
     MONEDAS_CREDITO, TIPOS_CATEGORIA, TIPOS_CREDITO, TIPOS_CUENTA, TarjetaCredito,
 )
 from ..reloj import hoy
@@ -230,17 +231,26 @@ class Categorias(Seccion):
 
 class Tarjetas(Seccion):
     clave, titulo = "tarjetas", "Tarjetas de crédito"
-    ayuda = ("Por ahora solo guardas la ficha de cada tarjeta. El registro de compras en cuotas, los estados de cuenta "
-             "y el cupo usado llegan en la Fase 3. Una compra con tarjeta será gasto; el pago de la tarjeta no.")
-    columnas = ["Tarjeta", "Banco", "Cupo total", "Cierre", "Vencimiento", "Tasa mensual", "Estado"]
+    ayuda = ("La ficha de cada tarjeta: cupo, tasas y CAE por modalidad (rotativo, compras en cuotas y avance). Las tasas son "
+             "mensuales y el CAE (Carga Anual Equivalente: el costo total anual del crédito) es anual; ambos son solo "
+             "informativos. Las fechas de cada periodo de facturación se cargan en la pantalla Tarjetas. Los días de cierre "
+             "y de vencimiento de aquí solo sirven para estimar periodos que todavía no cargas.")
+    columnas = ["Tarjeta", "Banco", "Cupo total", "Rotativo", "Compras en cuotas", "Avance", "Estado"]
     modelo = TarjetaCredito
+
+    @staticmethod
+    def _tasa_cae(tasa, cae):
+        if tasa is None and cae is None:
+            return "—"
+        texto = f"{uf.entero_a_texto(tasa, 2)} %" if tasa is not None else "—"
+        return texto + (f" (CAE {uf.entero_a_texto(cae, 2)} %)" if cae is not None else "")
 
     def filas(self):
         tarjetas = sorted(TarjetaCredito.query.all(), key=lambda t: (not t.activa, t.nombre))
         return [_fila(t.id, [t.nombre, t.banco or "", clp(t.cupo_total),
-                             f"día {t.dia_cierre}" if t.dia_cierre else "—",
-                             f"día {t.dia_vencimiento}" if t.dia_vencimiento else "—",
-                             f"{uf.entero_a_texto(t.tasa_interes_mensual, 2)} %" if t.tasa_interes_mensual is not None else "—",
+                             self._tasa_cae(t.tasa_interes_mensual, t.cae_rotativo),
+                             self._tasa_cae(t.tasa_cuotas, t.cae_cuotas),
+                             self._tasa_cae(t.tasa_avance, t.cae_avance),
                              "Activa" if t.activa else "Archivada"], t.activa) for t in tarjetas]
 
     def campos(self, obj=None):
@@ -248,27 +258,43 @@ class Tarjetas(Seccion):
             campo("nombre", "Nombre", requerido=True),
             campo("banco", "Banco"),
             campo("cupo_total", "Cupo total", "monto", requerido=True),
-            campo("dia_cierre", "Día de cierre de facturación", "dia"),
-            campo("dia_vencimiento", "Día de vencimiento del pago", "dia"),
-            campo("tasa", "Tasa de interés mensual (%) — informativa", "decimal",
-                  ayuda="Solo para estimaciones aproximadas; el banco manda."),
+            campo("cupo_utilizado_inicial", "Cupo utilizado hoy", "monto",
+                  ayuda="La deuda con la que empiezas a usar la app; después se actualiza sola con compras y pagos."),
+            campo("dia_cierre", "Día de cierre (referencial)", "dia"),
+            campo("dia_vencimiento", "Día de vencimiento (referencial)", "dia"),
+            campo("tasa", "Rotativo: tasa mensual (%)", "decimal", ayuda="Se usa para el interés aproximado si pagas menos del facturado."),
+            campo("cae_rotativo", "Rotativo: CAE anual (%)", "decimal"),
+            campo("tasa_cuotas", "Compras en cuotas: tasa mensual (%)", "decimal"),
+            campo("cae_cuotas", "Compras en cuotas: CAE anual (%)", "decimal"),
+            campo("tasa_avance", "Avance: tasa mensual (%)", "decimal"),
+            campo("cae_avance", "Avance: CAE anual (%)", "decimal"),
         ]
 
     def valores(self, obj):
         if obj is None:
-            return {}
+            return {"cupo_utilizado_inicial": "0"}
+        texto = lambda n: uf.entero_a_texto(n, 2) if n is not None else ""
         return {"nombre": obj.nombre, "banco": obj.banco or "", "cupo_total": obj.cupo_total,
+                "cupo_utilizado_inicial": obj.cupo_utilizado_inicial or 0,
                 "dia_cierre": obj.dia_cierre or "", "dia_vencimiento": obj.dia_vencimiento or "",
-                "tasa": uf.entero_a_texto(obj.tasa_interes_mensual, 2) if obj.tasa_interes_mensual is not None else ""}
+                "tasa": texto(obj.tasa_interes_mensual), "cae_rotativo": texto(obj.cae_rotativo),
+                "tasa_cuotas": texto(obj.tasa_cuotas), "cae_cuotas": texto(obj.cae_cuotas),
+                "tasa_avance": texto(obj.tasa_avance), "cae_avance": texto(obj.cae_avance)}
 
     def guardar(self, obj, form):
         datos = {
             "nombre": v.requerido(form.get("nombre"), "Nombre", 80),
             "banco": v.opcional(form.get("banco"), "Banco", 80),
             "cupo_total": v.monto(form.get("cupo_total"), "Cupo total"),
+            "cupo_utilizado_inicial": v.monto(form.get("cupo_utilizado_inicial") or "0", "Cupo utilizado", minimo=0),
             "dia_cierre": _dia_opcional(form.get("dia_cierre"), "Día de cierre"),
             "dia_vencimiento": _dia_opcional(form.get("dia_vencimiento"), "Día de vencimiento"),
-            "tasa_interes_mensual": _tasa(form.get("tasa")),
+            "tasa_interes_mensual": _tasa(form.get("tasa"), "Rotativo: tasa mensual"),
+            "cae_rotativo": _tasa(form.get("cae_rotativo"), "Rotativo: CAE"),
+            "tasa_cuotas": _tasa(form.get("tasa_cuotas"), "Cuotas: tasa mensual"),
+            "cae_cuotas": _tasa(form.get("cae_cuotas"), "Cuotas: CAE"),
+            "tasa_avance": _tasa(form.get("tasa_avance"), "Avance: tasa mensual"),
+            "cae_avance": _tasa(form.get("cae_avance"), "Avance: CAE"),
         }
         nueva = obj is None
         if nueva:
@@ -279,9 +305,11 @@ class Tarjetas(Seccion):
         return "Tarjeta creada." if nueva else "Tarjeta actualizada."
 
     def borrar(self, obj):
-        if Movimiento.query.filter_by(tarjeta_id=obj.id).first():
+        usada = (Movimiento.query.filter_by(tarjeta_id=obj.id).first() or CompraTarjeta.query.filter_by(tarjeta_id=obj.id).first()
+                 or EstadoCuentaTarjeta.query.filter_by(tarjeta_id=obj.id).first())
+        if usada:
             obj.activa = False
-            return "Tarjeta archivada: conserva su historial."
+            return "Tarjeta archivada: conserva su historial pero ya no aparece en formularios ni totales."
         db.session.delete(obj)
         return "Tarjeta eliminada."
 

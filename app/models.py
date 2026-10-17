@@ -6,7 +6,7 @@ from .services import fechas
 
 TIPOS_CUENTA = ("principal", "ahorro", "efectivo")
 TIPOS_CATEGORIA = ("ingreso", "gasto")
-TIPOS_MOVIMIENTO = ("ingreso", "gasto", "transferencia", "pago_tarjeta")  # pago_tarjeta: reservado (Fase 3)
+TIPOS_MOVIMIENTO = ("ingreso", "gasto", "transferencia", "pago_tarjeta", "avance")
 TIPOS_GASTO_PROGRAMADO = ("fijo", "variable_recurrente")  # variable_recurrente: Fase 2
 TIPOS_CREDITO = ("hipotecario", "consumo")
 MONEDAS_CREDITO = ("CLP", "UF")
@@ -41,7 +41,12 @@ class Movimiento(db.Model):
     cuenta_id = db.Column(db.Integer, db.ForeignKey("cuenta.id"))
     # destino de una transferencia (el origen es cuenta_id)
     cuenta_destino_id = db.Column(db.Integer, db.ForeignKey("cuenta.id"))
-    tarjeta_id = db.Column(db.Integer, db.ForeignKey("tarjeta_credito.id"))  # reservado (Fase 3)
+    # gasto con tarjeta (cuenta_id queda vacío), pago de tarjeta o avance
+    tarjeta_id = db.Column(db.Integer, db.ForeignKey("tarjeta_credito.id"))
+    # compra/avance de tarjeta que originó este movimiento
+    compra_tarjeta_id = db.Column(db.Integer, db.ForeignKey("compra_tarjeta.id"))
+    # estado de cuenta al que corresponde un pago de tarjeta (o los intereses/comisiones de ese estado)
+    estado_cuenta_id = db.Column(db.Integer, db.ForeignKey("estado_cuenta_tarjeta.id"))
     # si el ingreso viene de un ingreso recurrente marcado como recibido
     ingreso_programado_id = db.Column(db.Integer, db.ForeignKey("ingreso_programado.id"))
     notas = db.Column(db.Text)
@@ -50,6 +55,17 @@ class Movimiento(db.Model):
     categoria = db.relationship("Categoria")
     cuenta = db.relationship("Cuenta", foreign_keys=[cuenta_id])
     cuenta_destino = db.relationship("Cuenta", foreign_keys=[cuenta_destino_id])
+    tarjeta = db.relationship("TarjetaCredito")
+
+    @property
+    def editable(self) -> bool:
+        """Solo los movimientos «simples» se editan; los de tarjeta se borran y se vuelven a registrar."""
+        return self.tipo in ("ingreso", "gasto", "transferencia") and self.tarjeta_id is None
+
+    @property
+    def etiqueta_tipo(self) -> str:
+        return {"ingreso": "Ingreso", "gasto": "Gasto", "transferencia": "Transferencia",
+                "pago_tarjeta": "Pago de tarjeta", "avance": "Avance"}.get(self.tipo, self.tipo)
 
 
 class GastoProgramado(db.Model):
@@ -92,15 +108,71 @@ class InstanciaGastoProgramado(db.Model):
 
 
 class TarjetaCredito(db.Model):
-    """Fase 1: solo la ficha (CRUD). Compras y estados de cuenta llegan en la Fase 3."""
+    """Ficha de la tarjeta. Las tasas son mensuales (centésimas de %: 2,10 % -> 210) y los CAE anuales,
+    también en centésimas de %; todos informativos (el banco manda)."""
     id = db.Column(db.Integer, primary_key=True)
     nombre = db.Column(db.String(80), nullable=False)
     banco = db.Column(db.String(80))
     cupo_total = db.Column(db.Integer, nullable=False, default=0)
+    # solo sirven para estimar periodos que aún no cargas (los periodos reales los escribes tú)
     dia_cierre = db.Column(db.Integer)
     dia_vencimiento = db.Column(db.Integer)
-    tasa_interes_mensual = db.Column(db.Integer)  # centésimas de % (2,10 % -> 210); informativa
+    tasa_interes_mensual = db.Column(db.Integer)  # tasa del crédito ROTATIVO
+    tasa_cuotas = db.Column(db.Integer)           # tasa de las compras en cuotas
+    tasa_avance = db.Column(db.Integer)           # tasa del avance en efectivo
+    cae_rotativo = db.Column(db.Integer)
+    cae_cuotas = db.Column(db.Integer)
+    cae_avance = db.Column(db.Integer)
+    cupo_utilizado_inicial = db.Column(db.Integer, nullable=False, default=0)  # deuda que ya tenía al empezar
     activa = db.Column(db.Boolean, nullable=False, default=True)
+
+
+class CompraTarjeta(db.Model):
+    """Compra (contado o en cuotas) o avance en efectivo hecho con una tarjeta."""
+    id = db.Column(db.Integer, primary_key=True)
+    tarjeta_id = db.Column(db.Integer, db.ForeignKey("tarjeta_credito.id"), nullable=False)
+    fecha = db.Column(db.Date, nullable=False)
+    descripcion = db.Column(db.String(200), nullable=False, default="")
+    categoria_id = db.Column(db.Integer, db.ForeignKey("categoria.id"))
+    tipo = db.Column(db.String(10), nullable=False, default="compra")  # compra | avance
+    monto_total = db.Column(db.Integer, nullable=False)
+    num_cuotas = db.Column(db.Integer, nullable=False, default=1)  # 1 = contado
+    valor_cuota = db.Column(db.Integer, nullable=False)
+    con_interes = db.Column(db.Boolean, nullable=False, default=False)
+    cuenta_destino_id = db.Column(db.Integer, db.ForeignKey("cuenta.id"))  # avance: dónde cae el dinero
+
+    tarjeta = db.relationship("TarjetaCredito", backref="compras")
+    categoria = db.relationship("Categoria")
+    cuenta_destino = db.relationship("Cuenta")
+
+
+class EstadoCuentaTarjeta(db.Model):
+    """Un periodo de facturación de la tarjeta. Se crea de antemano con sus fechas (desde, hasta y pagar hasta,
+    que los periodos varían y los escribes tú) y se completa con los datos reales cuando llega el estado."""
+    id = db.Column(db.Integer, primary_key=True)
+    tarjeta_id = db.Column(db.Integer, db.ForeignKey("tarjeta_credito.id"), nullable=False)
+    fecha_inicio = db.Column(db.Date, nullable=False)       # periodo facturado: desde
+    fecha_cierre = db.Column(db.Date, nullable=False)       # periodo facturado: hasta (corte)
+    fecha_vencimiento = db.Column(db.Date, nullable=False)  # pagar hasta
+    # datos reales del estado de cuenta (vacíos hasta que lo ingresas)
+    monto_facturado = db.Column(db.Integer)   # «pago facturado»: lo que evita intereses si se paga a tiempo
+    pago_minimo = db.Column(db.Integer)       # informativo: pagar solo el mínimo arrastra saldo con intereses
+    pago_total = db.Column(db.Integer)        # «pago total»: deuda completa de la tarjeta
+    intereses = db.Column(db.Integer, nullable=False, default=0)
+    comisiones = db.Column(db.Integer, nullable=False, default=0)
+    cupo_utilizado = db.Column(db.Integer)    # tal como lo informa el banco
+    cupo_disponible = db.Column(db.Integer)
+
+    tarjeta = db.relationship("TarjetaCredito", backref=db.backref("estados", order_by="EstadoCuentaTarjeta.fecha_cierre"))
+
+    @property
+    def periodo(self) -> str:
+        """Mes del corte, 'YYYY-MM'."""
+        return f"{self.fecha_cierre.year:04d}-{self.fecha_cierre.month:02d}"
+
+    @property
+    def tiene_datos_reales(self) -> bool:
+        return self.monto_facturado is not None
 
 
 class IngresoProgramado(db.Model):

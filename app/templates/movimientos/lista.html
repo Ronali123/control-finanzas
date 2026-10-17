@@ -16,7 +16,7 @@
   <label class="campo"><span class="etiqueta">Tipo</span>
     <select name="tipo">
       <option value="">Todos</option>
-      {% for t, n in [('gasto','Gastos'),('ingreso','Ingresos'),('transferencia','Transferencias')] %}
+      {% for t, n in [('gasto','Gastos'),('ingreso','Ingresos'),('transferencia','Transferencias'),('pago_tarjeta','Pagos de tarjeta'),('avance','Avances')] %}
         <option value="{{ t }}" {{ 'selected' if filtros.tipo == t }}>{{ n }}</option>
       {% endfor %}
     </select>
@@ -51,17 +51,18 @@
       <tr>
         <td>{{ m.fecha|dia_mes }}</td>
         <td>{{ m.descripcion }}{% if m.notas %}<br><small class="sub">{{ m.notas }}</small>{% endif %}
-          <br><small class="sub solo-movil">{{ m.categoria.icono ~ ' ' ~ m.categoria.nombre if m.categoria else 'Transferencia' }} · {{ m.cuenta.nombre if m.cuenta }}{{ ' → ' ~ m.cuenta_destino.nombre if m.cuenta_destino }}</small></td>
-        <td class="no-movil">{% if m.categoria %}<span class="punto" style="background: {{ m.categoria.color }}"></span>{{ m.categoria.icono }} {{ m.categoria.nombre }}{% else %}<span class="sub">Transferencia</span>{% endif %}</td>
-        <td class="no-movil">{{ m.cuenta.nombre if m.cuenta }}{{ ' → ' ~ m.cuenta_destino.nombre if m.cuenta_destino }}</td>
+          <br><small class="sub solo-movil">{{ m.categoria.icono ~ ' ' ~ m.categoria.nombre if m.categoria else m.etiqueta_tipo }} · {% if m.tipo == 'pago_tarjeta' %}{{ m.cuenta.nombre }} → {{ m.tarjeta.nombre }}{% elif m.tipo == 'avance' %}{{ m.tarjeta.nombre }} → {{ m.cuenta.nombre }}{% elif m.tarjeta and not m.cuenta %}Tarjeta {{ m.tarjeta.nombre }}{% else %}{{ m.cuenta.nombre if m.cuenta }}{{ ' → ' ~ m.cuenta_destino.nombre if m.cuenta_destino }}{% endif %}</small></td>
+        <td class="no-movil">{% if m.categoria %}<span class="punto" style="background: {{ m.categoria.color }}"></span>{{ m.categoria.icono }} {{ m.categoria.nombre }}{% else %}<span class="sub">{{ m.etiqueta_tipo }}</span>{% endif %}</td>
+        <td class="no-movil">{% if m.tipo == 'pago_tarjeta' %}{{ m.cuenta.nombre }} → {{ m.tarjeta.nombre }}{% elif m.tipo == 'avance' %}{{ m.tarjeta.nombre }} → {{ m.cuenta.nombre }}{% elif m.tarjeta and not m.cuenta %}💳 {{ m.tarjeta.nombre }}{% else %}{{ m.cuenta.nombre if m.cuenta }}{{ ' → ' ~ m.cuenta_destino.nombre if m.cuenta_destino }}{% endif %}</td>
         <td class="num">
           {% if m.tipo == 'ingreso' %}{{ monto(m.monto, True) }}
           {% elif m.tipo == 'gasto' %}{{ monto(-m.monto) }}
           {% else %}<span class="monto neutro">{{ m.monto|clp }}</span>{% endif %}
         </td>
         <td class="acciones-fila">
-          <a class="btn chico secundario" href="{{ url_for('movimientos.editar', id=m.id) }}">Editar</a>
-          {{ boton_post(url_for('movimientos.eliminar', id=m.id), 'Eliminar', 'peligro', '¿Eliminar este movimiento?') }}
+          {% if m.editable %}<a class="btn chico secundario" href="{{ url_for('movimientos.editar', id=m.id) }}">Editar</a>{% endif %}
+          {{ boton_post(url_for('movimientos.eliminar', id=m.id), 'Eliminar', 'peligro',
+                        '¿Eliminar toda la compra con tarjeta, con sus cuotas?' if m.compra_tarjeta_id and m.tipo == 'gasto' else '¿Eliminar este movimiento?') }}
         </td>
       </tr>
     {% endfor %}

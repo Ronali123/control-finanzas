@@ -8,6 +8,7 @@
     /* Aplica el tema guardado antes de pintar, para evitar el parpadeo */
     try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.tema = t; } catch (e) {}
   </script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%B0%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
 </head>
 <body>
@@ -18,6 +19,7 @@
       <a href="{{ url_for('dashboard.index') }}" class="{{ 'activo' if ep.startswith('dashboard') }}">Dashboard</a>
       <a href="{{ url_for('movimientos.lista') }}" class="{{ 'activo' if ep.startswith('movimientos') }}">Movimientos</a>
       <a href="{{ url_for('programados.lista') }}" class="{{ 'activo' if ep.startswith('programados') }}">Gastos programados</a>
+      <a href="{{ url_for('tarjetas.index') }}" class="{{ 'activo' if ep.startswith('tarjetas') }}">Tarjetas</a>
       <a href="{{ url_for('configuracion.indice') }}" class="{{ 'activo' if ep.startswith('configuracion') }}">Configuración</a>
     </nav>
     <button class="btn tema" id="alternar-tema" type="button" aria-label="Cambiar entre modo claro y oscuro" title="Modo claro / oscuro">◐</button>
@@ -47,12 +49,7 @@
           {% for c in categorias_rapido %}<option value="{{ c.id }}">{{ c.icono }} {{ c.nombre }}</option>{% endfor %}
         </select>
       </label>
-      <label class="campo">
-        <span class="etiqueta">Cuenta</span>
-        <select name="cuenta_id" required>
-          {% for c in cuentas_activas %}<option value="{{ c.id }}" {{ 'selected' if cuenta_principal and c.id == cuenta_principal.id }}>{{ c.nombre }}</option>{% endfor %}
-        </select>
-      </label>
+      {% with valores = {} %}{% include '_medio_pago.html' %}{% endwith %}
       <label class="campo">
         <span class="etiqueta">Descripción (opcional)</span>
         <input type="text" name="descripcion" maxlength="200" autocomplete="off">

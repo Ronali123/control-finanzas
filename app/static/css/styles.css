@@ -173,5 +173,40 @@ dialog .campo.grande input { font-size: 1.6rem; font-weight: 700; padding: .6rem
 @media (max-width: 760px) { .no-movil { display: none; } .solo-movil { display: inline; } }
 @media (max-width: 420px) { .tarjetas-kpi { grid-template-columns: 1fr; } }
 
+/* tarjetas */
+.aviso.info { background: var(--atencion-fondo); color: var(--atencion); border-color: var(--atencion); }
+.ayuda-caja { border-left: 4px solid var(--primario); }
+.sin-vinetas { margin: 0; padding-left: 1.1rem; }
+.sin-vinetas li { margin: .25rem 0; }
+.cabecera-tarjeta h2 { margin-bottom: .1rem; }
+.tasas { margin: 0 0 .6rem; }
+.cupo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: .5rem; }
+.cupo > div { display: flex; flex-direction: column; }
+.cupo strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.uso { width: 100%; height: 8px; border-radius: 4px; background: var(--superficie-2); overflow: hidden; }
+.uso i { display: block; height: 100%; background: var(--primario); }
+.uso i.alto { background: var(--negativo); }
+.plan-pago { background: var(--superficie-2); border-radius: var(--radio); padding: .6rem 1rem; margin: .6rem 0; }
+.plan-pago h3 { margin-top: .3rem; }
+.tabla-periodos td { vertical-align: top; }
+.tabla-periodos tr.estimado td { background: color-mix(in srgb, var(--atencion-fondo) 40%, transparent); }
+tr.fila-form td { padding-top: 0; border-bottom: 1px solid var(--borde); }
+tr.fila-form summary, details.agregar summary { cursor: pointer; color: var(--primario); font-size: .85rem; }
+details.agregar { margin: .6rem 0; }
+.bloques-form { display: grid; gap: 1rem; padding: .6rem 0; }
+.bloques-form h4 { margin: 0; font-size: .9rem; color: var(--suave); }
+.proyeccion { list-style: none; margin: 0; padding: 0; }
+.proyeccion li { display: grid; grid-template-columns: 140px 1fr 110px; gap: .6rem; align-items: center; padding: .2rem 0; }
+.barra-proy { height: 10px; background: var(--superficie-2); border-radius: 5px; overflow: hidden; }
+.barra-proy i { display: block; height: 100%; background: var(--primario); border-radius: 5px; }
+.medio-pago { border: 0; padding: 0; margin: 0 0 .7rem; }
+.medio-pago .tipos { margin: .6rem 0 .5rem; }
+.medio-pago .tipos:first-of-type { margin-top: 0; }
+.cuotas-fila { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.casilla { display: flex; align-items: center; gap: .4rem; font-size: .85rem; color: var(--suave); }
+.casilla input { width: auto; }
+.bloque-tarjeta { background: var(--superficie-2); border-radius: 10px; padding: .6rem .8rem; margin-bottom: .7rem; }
+@media (max-width: 760px) { .cupo { grid-template-columns: 1fr; } .proyeccion li { grid-template-columns: 1fr; } }
+
 /* el atributo hidden debe ganarle a cualquier display definido arriba */
 [hidden] { display: none !important; }
