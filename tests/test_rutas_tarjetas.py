@@ -266,3 +266,11 @@ def test_un_pago_mixto_se_reparte_en_el_aviso(client, base, tarjeta):
     html = _pagar(client, base, tarjeta, "90.000")
     assert "$40.000 cubrieron compras de meses anteriores" in html
     assert "$50.000 pasaron de «por pagar con tarjeta» a gastado" in html
+
+
+def test_con_deuda_inicial_el_aviso_dice_que_pagar_la_compra_no_cambia_el_disponible(client, base, tarjeta):
+    tarjeta.cupo_utilizado_inicial = 759_209
+    db.session.commit()
+    client.post("/movimientos/nuevo", data=gasto(base, tarjeta, fecha="2026-10-17", monto="50.000"))
+    html = _pagar(client, base, tarjeta, "50.000")
+    assert "$50.000 pasaron de «por pagar con tarjeta» a gastado" in html and "sí baja" not in html

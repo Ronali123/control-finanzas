@@ -409,3 +409,32 @@ def test_el_dashboard_explica_el_por_pagar_con_tarjeta(client, base, tarjeta):
     comprar(tarjeta, base, 50_000, fecha=HOY)
     html = client.get("/").get_data(as_text=True)
     assert "por pagar con tarjeta" in html and "Dinero que ya salió" in html
+
+
+def test_con_deuda_inicial_pagar_una_compra_registrada_no_baja_el_disponible_dos_veces(tarjeta, base):
+    """Caso real: cupo utilizado inicial alto + una compra registrada que se paga antes del corte."""
+    tarjeta.cupo_utilizado_inicial = 759_209
+    db.session.commit()
+    comprar(tarjeta, base, 50_000, fecha=HOY)
+    despues_de_comprar = disponible()
+    tarjetas.registrar_pago(tarjeta, base["principal"], 50_000, HOY, None, HOY)
+    assert disponible() == despues_de_comprar                  # el pago solo mueve «por pagar» a «gastado»
+    assert (entrada().gastado_hasta_hoy, entrada().comprometido_pendiente) == (50_000, 0)
+
+
+def test_con_deuda_inicial_lo_que_sobra_del_pago_si_baja_el_disponible(tarjeta, base):
+    tarjeta.cupo_utilizado_inicial = 759_209
+    db.session.commit()
+    comprar(tarjeta, base, 50_000, fecha=HOY)
+    despues_de_comprar = disponible()
+    tarjetas.registrar_pago(tarjeta, base["principal"], 150_000, HOY, None, HOY)   # 50.000 de la compra + 100.000 de deuda vieja
+    assert disponible() == despues_de_comprar - 100_000
+
+
+def test_un_pago_hecho_antes_de_la_compra_no_la_cubre(tarjeta, base):
+    """Caso real: hoy se pagó deuda vieja (sin compras registradas) y después se compra. La compra queda por pagar."""
+    tarjetas.registrar_pago(tarjeta, base["principal"], 50_000, HOY, None, HOY)
+    antes = disponible()
+    comprar(tarjeta, base, 50_000, fecha=HOY)
+    assert disponible() == antes - 50_000
+    assert consultas.resumen_mes(HOY)["tarjetas"].por_pagar == 50_000

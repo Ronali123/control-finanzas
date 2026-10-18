@@ -5,9 +5,9 @@ Usa la base de datos pero no depende de Flask. Los cálculos puros están en tar
 Cómo se cuenta cada cosa (sin doble conteo):
 - Una compra con tarjeta NO es dinero que salió: queda como «por pagar con tarjeta» (comprometido) y baja el disponible
   de inmediato. La compra al contado y la 1.ª cuota cuentan en el mes de la compra; las cuotas 2, 3... en el mes en que se facturan.
-- Al pagar la tarjeta, ese monto pasa de «por pagar» a «gastado» y el disponible no cambia. Los pagos se aplican a la deuda
-  más antigua primero (FIFO): lo de meses anteriores ya se descontó entonces; la deuda que ya tenías antes de usar la app
-  (cupo utilizado inicial) sí pesa al pagarla, porque es plata que no estaba descontada.
+- Al pagar la tarjeta, ese monto pasa de «por pagar» a «gastado» y el disponible no cambia. Cada pago cubre solo lo que ya
+  habías registrado cuando pagaste, lo más antiguo primero: lo de meses anteriores ya se descontó entonces. Lo que sobra
+  (p. ej. la deuda que ya tenías antes de usar la app) es plata nueva que sale y sí baja el disponible.
 - La parte de interés de una compra con interés, y los intereses y comisiones del estado de cuenta, van a «Costos financieros».
 - Un avance NO es gasto ni ingreso: el dinero entra a una cuenta y sus cuotas son «por pagar» en el mes en que se facturan.
 """
@@ -388,24 +388,20 @@ class TarjetasDelMes:
     por_categoria: dict = field(default_factory=dict)  # cuotas ya facturadas por categoría (para la torta)
 
 
-def cargos_y_pagos_por_mes(tarjeta: TarjetaCredito, hoy: date):
-    """({mes: cargos}, {mes: pagos}, cargos_por_compra) de una tarjeta.
+def cargos_y_pagos(tarjeta: TarjetaCredito, hoy: date):
+    """(cargos, pagos, cargos_por_compra) de una tarjeta, como hechos con fecha y orden.
 
-    Cargos = gastos con la tarjeta ya registrados (compra al contado, 1.ª cuota, intereses y comisiones del estado) en su
-    mes + cuotas 2, 3... y cuotas de avances, en el mes en que se facturan."""
-    cargos: dict[str, int] = {}
-    for mov in Movimiento.query.filter_by(tarjeta_id=tarjeta.id, tipo="gasto").all():
-        mes = mes_clave(mov.fecha)
-        cargos[mes] = cargos.get(mes, 0) + mov.monto
+    Cargos = gastos con la tarjeta ya registrados (compra al contado, 1.ª cuota, intereses y comisiones del estado) el día
+    en que ocurrieron + cuotas 2, 3... y cuotas de avances, el día del corte en que se facturan."""
+    cargos: list[calc.Hecho] = [(m.fecha, m.id, m.monto)
+                                for m in Movimiento.query.filter_by(tarjeta_id=tarjeta.id, tipo="gasto").all()]
     _, con_cargos = cargos_de_tarjeta(tarjeta, hoy - timedelta(days=40), calc.sumar_meses(hoy, 2))
     for compra, lista in con_cargos:
         for c in lista:
             if compra.tipo == "avance" or c.n >= 2:
-                cargos[c.periodo.mes] = cargos.get(c.periodo.mes, 0) + c.monto
-    pagos: dict[str, int] = {}
-    for mov in Movimiento.query.filter_by(tarjeta_id=tarjeta.id, tipo="pago_tarjeta").all():
-        mes = mes_clave(mov.fecha)
-        pagos[mes] = pagos.get(mes, 0) + mov.monto
+                cargos.append((c.periodo.hasta, 0, c.monto))
+    pagos: list[calc.Hecho] = [(m.fecha, m.id, m.monto)
+                               for m in Movimiento.query.filter_by(tarjeta_id=tarjeta.id, tipo="pago_tarjeta").all()]
     return cargos, pagos, con_cargos
 
 
@@ -413,9 +409,10 @@ def tarjetas_del_mes(mes: str, hoy: date) -> TarjetasDelMes:
     resultado = TarjetasDelMes()
     costos_id = None
     for tarjeta in TarjetaCredito.query.filter_by(activa=True).all():
-        cargos, pagos, con_cargos = cargos_y_pagos_por_mes(tarjeta, hoy)
-        meses = [(m, cargos.get(m, 0), pagos.get(m, 0)) for m in set(cargos) | set(pagos)]
-        a = calc.aplicar_pagos_fifo(tarjeta.cupo_utilizado_inicial or 0, meses, mes)
+        cargos, pagos, con_cargos = cargos_y_pagos(tarjeta, hoy)
+        # Un pago cubre lo que ya habías registrado (lo más antiguo primero); lo que sobra, por ejemplo la deuda que ya
+        # tenías antes de usar la app, es plata nueva que sale y sí baja el disponible.
+        a = calc.aplicar_pagos(cargos, pagos, mes)
         resultado.cargos += a.cargos
         resultado.por_pagar += a.por_pagar
         resultado.pagado += a.gastado

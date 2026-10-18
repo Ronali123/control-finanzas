@@ -82,10 +82,10 @@ La idea es poder comprar con la tarjeta, dejar tu plata en cuentas que rinden y 
     lo que ya debes). La compra al contado y la 1.ª cuota cuentan en el mes de la compra; las cuotas 2, 3… en el mes en
     que se facturan.
   - **Al pagar la tarjeta, ese monto pasa de «por pagar» a «gastado» y el disponible no cambia.** El pago nunca es un gasto
-    nuevo. Los pagos se aplican a la deuda **más antigua primero**: si cubren compras de meses anteriores (ya descontadas
-    entonces) no cambian nada este mes; si cubren la **deuda que ya tenías antes de usar la app** (cupo utilizado inicial),
-    sí bajan el disponible, porque esa plata no estaba descontada en ningún mes. Al registrar un pago, la app te avisa a
-    cuál de estos casos corresponde.
+    nuevo. Cada pago cubre solo lo que **ya habías registrado cuando pagaste** (un pago hecho antes de una compra no la cubre), lo más antiguo primero: si cubren compras de meses anteriores
+    (ya descontadas entonces) no cambian nada este mes. **Lo que sobra** (por ejemplo, la deuda que ya tenías antes de usar la
+    app, o intereses que no anotaste) es plata nueva que sale y sí baja el disponible. Al registrar un pago, la app te avisa
+    a cuál de estos casos corresponde.
   - La torta por categoría sigue mostrando **en qué gastas** (las compras con tarjeta por su categoría), por lo que su total
     puede diferir de «Gastado hasta hoy».
   - El **interés** de una compra con interés y los **intereses y comisiones** del estado de cuenta van a «Costos financieros».

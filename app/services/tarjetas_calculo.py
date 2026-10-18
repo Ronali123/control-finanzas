@@ -166,46 +166,56 @@ def dias_para(fecha: date, hoy: date) -> int:
 
 # --- cómo se aplican los pagos a la deuda de la tarjeta (para el disponible del mes) -------------
 
+# Un hecho con fecha: (fecha, orden dentro del mismo día, monto). El orden desempata el mismo día (p. ej. el id del
+# movimiento): un pago hecho ANTES de una compra no puede cubrirla, aunque sea el mismo día.
+Hecho = tuple[date, int, int]
+
+
 @dataclass(frozen=True)
 class AplicacionPagos:
-    """Qué pasó en un mes con los pagos de la tarjeta, aplicados al más antiguo primero (FIFO)."""
-    cargos: int              # lo comprado/facturado con tarjeta en el mes (ya descontado del disponible como «por pagar»)
-    pagado_deuda_previa: int  # pagos a la deuda que ya existía al empezar a usar la app (no estaba descontada en ningún mes)
-    liberado: int            # pagos de cargos de meses anteriores: ya se descontaron entonces, no afectan este mes
-    pagado_del_mes: int      # pagos de cargos de este mismo mes: pasan de «por pagar» a «gastado»
-    exceso: int              # pagos que no corresponden a ninguna deuda registrada (p. ej. intereses no anotados)
-    por_pagar: int           # cargos de este mes que siguen sin pagar
+    """Qué pasó en un mes con lo comprado con tarjeta y con los pagos de la tarjeta."""
+    cargos: int          # lo comprado/facturado con tarjeta en el mes (ya descontado del disponible como «por pagar»)
+    pagado_del_mes: int  # pagos hechos este mes que cubrieron cargos de este mes: pasan de «por pagar» a «gastado»
+    liberado: int        # pagos hechos este mes que cubrieron compras de meses anteriores (ya se descontaron entonces)
+    exceso: int          # pagos de este mes que no cubren nada registrado (p. ej. deuda anterior a la app)
+    por_pagar: int       # cargos de este mes que siguen sin pagar
 
     @property
     def gastado(self) -> int:
         """Dinero que salió de tus cuentas y sí pesa en este mes."""
-        return self.pagado_deuda_previa + self.pagado_del_mes + self.exceso
+        return self.pagado_del_mes + self.exceso
 
 
-def aplicar_pagos_fifo(deuda_inicial: int, meses: list[tuple[str, int, int]], mes_objetivo: str) -> AplicacionPagos:
-    """Aplica los pagos de la tarjeta, mes a mes, primero a la deuda más antigua.
+def _mes_de(f: date) -> str:
+    return f"{f.year:04d}-{f.month:02d}"
 
-    `meses` es una lista de (mes 'YYYY-MM', cargos del mes, pagos del mes). El orden de aplicación es:
-    1) la deuda previa a la app, 2) lo que quedó sin pagar de meses anteriores, 3) los cargos del propio mes.
+
+def aplicar_pagos(cargos: list[Hecho], pagos: list[Hecho], mes_objetivo: str) -> AplicacionPagos:
+    """Aplica los pagos de la tarjeta, en el orden en que ocurrieron, a lo más antiguo primero.
+
+    Cada pago solo cubre cargos que ya existían cuando se hizo (misma fecha y orden anterior). Lo que no cubre nada
+    registrado es «exceso»: plata nueva que sale (por ejemplo, pagar una deuda que ya tenías antes de usar la app).
     Así un pago nunca se cuenta dos veces: lo de meses anteriores ya se descontó cuando se compró.
     """
-    por_mes: dict[str, list[int]] = {}
-    for mes, cargos, pagos in meses:
-        acumulado = por_mes.setdefault(mes, [0, 0])
-        acumulado[0] += cargos
-        acumulado[1] += pagos
-    previa, anterior = max(0, deuda_inicial), 0
-    for mes in sorted(m for m in set(por_mes) | {mes_objetivo} if m <= mes_objetivo):
-        cargos, pagos = por_mes.get(mes, (0, 0))
-        resto = pagos
-        a_previa = min(resto, previa)
-        previa, resto = previa - a_previa, resto - a_previa
-        a_anterior = min(resto, anterior)
-        anterior, resto = anterior - a_anterior, resto - a_anterior
-        a_mes = min(resto, cargos)
-        resto -= a_mes
-        sin_pagar = cargos - a_mes
-        if mes == mes_objetivo:
-            return AplicacionPagos(cargos, a_previa, a_anterior, a_mes, resto, sin_pagar)
-        anterior += sin_pagar
-    raise AssertionError("el mes objetivo siempre está en la lista")
+    pendientes = [[f, o, m] for f, o, m in sorted(cargos)]
+    pagado_mes = liberado = exceso = 0
+    for fecha, orden, monto in sorted(pagos):
+        resto = monto
+        for c in pendientes:
+            if resto == 0:
+                break
+            if c[2] == 0 or (c[0], c[1]) > (fecha, orden):
+                continue                      # ya pagado, o todavía no existía cuando se pagó
+            usado = min(resto, c[2])
+            c[2] -= usado
+            resto -= usado
+            if _mes_de(fecha) == mes_objetivo:
+                if _mes_de(c[0]) == mes_objetivo:
+                    pagado_mes += usado
+                elif _mes_de(c[0]) < mes_objetivo:
+                    liberado += usado
+        if resto and _mes_de(fecha) == mes_objetivo:
+            exceso += resto
+    del_mes = [c for c in pendientes if _mes_de(c[0]) == mes_objetivo]
+    cargos_mes = sum(m for f, o, m in cargos if _mes_de(f) == mes_objetivo)
+    return AplicacionPagos(cargos_mes, pagado_mes, liberado, exceso, sum(c[2] for c in del_mes))
