@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from '_macros.html' import monto, boton_post %}
+{% from '_macros.html' import monto, boton_icono_post, enlace_icono %}
 {% block titulo %}Movimientos{% endblock %}
 
 {% block contenido %}
@@ -60,9 +60,9 @@
           {% else %}<span class="monto neutro">{{ m.monto|clp }}</span>{% endif %}
         </td>
         <td class="acciones-fila">
-          {% if m.editable %}<a class="btn chico secundario" href="{{ url_for('movimientos.editar', id=m.id) }}">Editar</a>{% endif %}
-          {{ boton_post(url_for('movimientos.eliminar', id=m.id), 'Eliminar', 'peligro',
-                        '¿Eliminar toda la compra con tarjeta, con sus cuotas?' if m.compra_tarjeta_id and m.tipo == 'gasto' else '¿Eliminar este movimiento?') }}
+          {% if m.editable %}{{ enlace_icono(url_for('movimientos.editar', id=m.id), 'editar', 'Editar') }}{% endif %}
+          {{ boton_icono_post(url_for('movimientos.eliminar', id=m.id), 'eliminar', 'Eliminar', 'peligro',
+                              '¿Eliminar toda la compra con tarjeta, con sus cuotas?' if m.compra_tarjeta_id and m.tipo == 'gasto' else '¿Eliminar este movimiento?') }}
         </td>
       </tr>
     {% endfor %}

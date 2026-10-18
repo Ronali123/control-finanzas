@@ -25,7 +25,10 @@
       if (monto) monto.focus();
     });
     document.getElementById('cerrar-rapido').addEventListener('click', function () { dialogo.close(); });
-    dialogo.addEventListener('click', function (e) { if (e.target === dialogo) dialogo.close(); });
+    dialogo.addEventListener('click', function (e) {
+      var r = dialogo.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialogo.close();
+    });
   }
 
   // --- separador de miles mientras se escribe (el servidor también acepta números sin formato) ---

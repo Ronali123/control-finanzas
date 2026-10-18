@@ -37,10 +37,12 @@ python -m venv .venv                      # una sola vez
 |---|---|
 | **Dashboard** | Disponible real y por día, cómo se calcula, ingresos esperados, **pagar la tarjeta sin intereses**, torta por categoría, próximos vencimientos (incluye pagos de tarjeta), cuentas, deudas y últimos movimientos. |
 | **Movimientos** | Lista filtrable; crear, editar y borrar gastos, ingresos y transferencias. En un gasto eliges **Pagar con: Cuenta o Tarjeta** (contado o en cuotas). |
-| **Gastos programados** | Pendientes y pagados del mes (con «Pagar»: monto real, fecha y cuenta; «Deshacer») y la lista de gastos fijos. |
+| **Gastos programados** | Pendientes y pagados del mes (el ícono ✓ abre un modal para confirmar el pago: monto real, fecha y cuenta; «Deshacer» lo revierte) y la lista de gastos fijos. |
 | **Tarjetas** | Cupo, qué pagar para no tener intereses, periodos de facturación (estimado vs. real), pago de la tarjeta, cuotas de los próximos 12 meses, compras, avances y costos. |
 | **Configuración** | Cuentas, categorías, tarjetas (tasas y CAE), créditos, ingresos recurrentes y parámetros. |
 | **+ Gasto** (botón flotante) | Registro rápido: monto, categoría, cuenta o tarjeta (contado o cuotas); la fecha es hoy. |
+
+Las acciones de cada registro (editar, eliminar, pagar, deshacer, reactivar) son **íconos** con su nombre al pasar el cursor y como etiqueta para lectores de pantalla.
 
 ## Tarjetas de crédito: cómo funciona
 

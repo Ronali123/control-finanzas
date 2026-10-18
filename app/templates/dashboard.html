@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from '_macros.html' import monto %}
+{% from '_macros.html' import monto, icono %}
 {% block titulo %}Dashboard{% endblock %}
 
 {% block contenido %}
@@ -59,7 +59,7 @@
         <input type="text" inputmode="numeric" data-miles name="monto" value="{{ ip.monto|miles }}" aria-label="Monto recibido" required>
         <input type="hidden" name="fecha" value="{{ hoy.isoformat() }}">
         <input type="hidden" name="cuenta_id" value="{{ ip.cuenta_id }}">
-        <button class="btn chico primario">Marcar recibido</button>
+        <button class="btn-icono primario" title="Marcar como recibido" aria-label="Marcar como recibido">{{ icono('pagar') }}</button>
       </form>
     </li>
     {% endfor %}

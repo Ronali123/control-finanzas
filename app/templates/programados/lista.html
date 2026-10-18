@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from '_macros.html' import monto, boton_post %}
+{% from '_macros.html' import monto, boton_icono_post, enlace_icono, icono %}
 {% block titulo %}Gastos programados{% endblock %}
 
 {% block contenido %}
@@ -37,24 +37,13 @@
         <td><span class="etiqueta-estado {{ i.estado }}">{{ 'Pagado' if i.estado == 'pagado' else 'Pendiente' }}</span></td>
         <td class="acciones-fila">
           {% if i.estado == 'pendiente' %}
-            <details class="pagar">
-              <summary class="btn chico primario">Pagar</summary>
-              <form method="post" action="{{ url_for('programados.pagar', id=i.id) }}" class="formulario-chico desplegable">
-                <label class="campo"><span class="etiqueta">Monto real</span>
-                  <input type="text" inputmode="numeric" data-miles name="monto_real" value="{{ i.monto_estimado|miles }}" required></label>
-                <label class="campo"><span class="etiqueta">Fecha</span>
-                  <input type="date" name="fecha" value="{{ hoy.isoformat() }}" max="{{ hoy.isoformat() }}" required></label>
-                <label class="campo"><span class="etiqueta">Desde</span>
-                  <select name="cuenta_id" required>
-                    {% for c in cuentas_activas %}
-                      <option value="{{ c.id }}" {{ 'selected' if (gp.cuenta_id and c.id == gp.cuenta_id) or (not gp.cuenta_id and cuenta_principal and c.id == cuenta_principal.id) }}>{{ c.nombre }}</option>
-                    {% endfor %}
-                  </select></label>
-                <button class="btn chico primario">Confirmar pago</button>
-              </form>
-            </details>
+            <button type="button" class="btn-icono primario" data-pagar
+                    data-url="{{ url_for('programados.pagar', id=i.id) }}" data-nombre="{{ gp.nombre }}"
+                    data-estimado="{{ i.monto_estimado|clp }}" data-monto="{{ i.monto_estimado|miles }}"
+                    data-cuenta="{{ gp.cuenta_id or (cuenta_principal.id if cuenta_principal else '') }}"
+                    title="Pagar" aria-label="Pagar {{ gp.nombre }}" aria-haspopup="dialog">{{ icono('pagar') }}</button>
           {% else %}
-            {{ boton_post(url_for('programados.deshacer', id=i.id), 'Deshacer', 'secundario', '¿Deshacer este pago? Se borrará el movimiento de gasto.') }}
+            {{ boton_icono_post(url_for('programados.deshacer', id=i.id), 'deshacer', 'Deshacer pago', '', '¿Deshacer este pago? Se borrará el movimiento de gasto.') }}
           {% endif %}
         </td>
       </tr>
@@ -84,13 +73,13 @@
         <td>{{ g.cuenta.nombre if g.cuenta else '—' }}</td>
         <td class="acciones-fila">
           {% if g.credito %}
-            <a class="btn chico secundario" href="{{ url_for('configuracion.seccion', clave='creditos', editar=g.credito.id) }}">Crédito ›</a>
+            {{ enlace_icono(url_for('configuracion.seccion', clave='creditos', editar=g.credito.id), 'ir', 'Ver el crédito') }}
           {% else %}
-            <a class="btn chico secundario" href="{{ url_for('programados.editar', id=g.id) }}">Editar</a>
+            {{ enlace_icono(url_for('programados.editar', id=g.id), 'editar', 'Editar') }}
             {% if g.activo %}
-              {{ boton_post(url_for('programados.eliminar', id=g.id), 'Eliminar', 'peligro', '¿Eliminar este gasto fijo? Si ya tiene pagos, se desactiva y conserva su historial.') }}
+              {{ boton_icono_post(url_for('programados.eliminar', id=g.id), 'eliminar', 'Eliminar', 'peligro', '¿Eliminar este gasto fijo? Si ya tiene pagos, se desactiva y conserva su historial.') }}
             {% else %}
-              {{ boton_post(url_for('programados.reactivar', id=g.id), 'Reactivar', 'secundario') }}
+              {{ boton_icono_post(url_for('programados.reactivar', id=g.id), 'reactivar', 'Reactivar') }}
             {% endif %}
           {% endif %}
         </td>
@@ -114,4 +103,25 @@
     <div class="acciones-form"><button class="btn primario">Agregar</button></div>
   </form>
 </section>
+{# Modal de confirmación de pago: se abre desde el botón ✓ de cada fila y se llena con los datos de esa fila #}
+<dialog id="dialogo-pago" aria-labelledby="titulo-pago">
+  <form method="post" id="form-pago" class="formulario">
+    <h2 id="titulo-pago">Confirmar pago</h2>
+    <p class="ayuda" id="pago-detalle"></p>
+    <label class="campo"><span class="etiqueta">Monto real</span>
+      <input type="text" inputmode="numeric" data-miles name="monto_real" id="pago-monto" autocomplete="off" required></label>
+    <label class="campo"><span class="etiqueta">Fecha de pago</span>
+      <input type="date" name="fecha" id="pago-fecha" value="{{ hoy.isoformat() }}" max="{{ hoy.isoformat() }}" required></label>
+    <label class="campo"><span class="etiqueta">Pagar desde</span>
+      <select name="cuenta_id" id="pago-cuenta" required>
+        {% for c in cuentas_activas %}<option value="{{ c.id }}">{{ c.nombre }}</option>{% endfor %}
+      </select></label>
+    <div class="acciones-form">
+      <button type="button" class="btn secundario" id="pago-cancelar">Cancelar</button>
+      <button class="btn primario">Confirmar pago</button>
+    </div>
+  </form>
+</dialog>
 {% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/programados.js') }}"></script>{% endblock %}

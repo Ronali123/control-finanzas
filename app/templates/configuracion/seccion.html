@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from '_macros.html' import campo, boton_post %}
+{% from '_macros.html' import campo, boton_icono_post, enlace_icono %}
 {% block titulo %}Configuración · {{ s.titulo }}{% endblock %}
 
 {% block contenido %}
@@ -27,12 +27,12 @@
             {% if celda is string %}<td>{{ celda }}</td>{% else %}<td class="{{ celda[1] }}">{{ celda[0] }}</td>{% endif %}
           {% endfor %}
           <td class="acciones-fila">
-            <a class="btn chico secundario" href="{{ url_for('configuracion.seccion', clave=s.clave, editar=f.id) }}">Editar</a>
+            {{ enlace_icono(url_for('configuracion.seccion', clave=s.clave, editar=f.id), 'editar', 'Editar') }}
             {% if f.activo %}
-              {{ boton_post(url_for('configuracion.eliminar', clave=s.clave, id=f.id), 'Eliminar', 'peligro',
-                            '¿Eliminar? Si ya tiene movimientos o pagos, se archivará y conservará su historial.') }}
+              {{ boton_icono_post(url_for('configuracion.eliminar', clave=s.clave, id=f.id), 'eliminar', 'Eliminar', 'peligro',
+                                  '¿Eliminar? Si ya tiene movimientos o pagos, se archivará y conservará su historial.') }}
             {% else %}
-              {{ boton_post(url_for('configuracion.reactivar', clave=s.clave, id=f.id), 'Reactivar', 'secundario') }}
+              {{ boton_icono_post(url_for('configuracion.reactivar', clave=s.clave, id=f.id), 'reactivar', 'Reactivar') }}
             {% endif %}
           </td>
         </tr>

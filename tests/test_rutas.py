@@ -177,3 +177,43 @@ def test_parametros_guardan_ahorro_y_uf(client, base):
     client.post("/configuracion/parametros/guardar", data={"ahorro_mensual": "150.000", "valor_uf": "39.123,45"})
     from app.services import ajustes
     assert ajustes.ahorro_mensual() == 150_000 and ajustes.valor_uf() == 3_912_345
+
+
+# --- íconos en las acciones y modal de pago -------------------------------------------------------
+
+def _gasto_fijo(client, base):
+    client.post("/programados/nuevo", data={"nombre": "Internet", "categoria_id": base["internet"].id, "monto": "24.990",
+                                             "dia_vencimiento": "10", "cuenta_id": base["principal"].id})
+    return InstanciaGastoProgramado.query.one()
+
+
+def test_pagar_abre_un_modal_y_no_un_recuadro_dentro_de_la_tabla(client, base):
+    inst = _gasto_fijo(client, base)
+    html = client.get("/programados/").get_data(as_text=True)
+    assert '<dialog id="dialogo-pago"' in html                       # un modal compartido por todas las filas
+    assert "<details class=\"pagar\"" not in html                     # el recuadro que quedaba atrapado en la tabla ya no existe
+    assert f'data-url="/programados/instancia/{inst.id}/pagar"' in html
+    assert 'data-monto="24.990"' in html and 'js/programados.js' in html
+
+
+@pytest.mark.parametrize("ruta, etiquetas", [
+    ("/movimientos/", ['aria-label="Eliminar"']),
+    ("/programados/", ['aria-label="Pagar Internet"', 'aria-label="Editar"', 'aria-label="Eliminar"']),
+    ("/configuracion/cuentas", ['aria-label="Editar"', 'aria-label="Eliminar"']),
+])
+def test_las_acciones_por_registro_son_iconos_con_etiqueta_accesible(client, base, ruta, etiquetas):
+    _gasto_fijo(client, base)
+    client.post("/movimientos/nuevo", data=datos_gasto(base))
+    html = client.get(ruta).get_data(as_text=True)
+    for etiqueta in etiquetas:
+        assert etiqueta in html, etiqueta
+    assert 'class="btn-icono' in html and '<svg class="ico"' in html
+    assert ">Eliminar</button>" not in html and ">Editar</a>" not in html      # ya no hay botones de texto
+
+
+def test_deshacer_pago_y_marcar_recibido_tambien_son_iconos(client, base):
+    inst = _gasto_fijo(client, base)
+    client.post(f"/programados/instancia/{inst.id}/pagar", data={"monto_real": "24.990", "fecha": "2026-10-10",
+                                                                  "cuenta_id": base["principal"].id})
+    assert 'aria-label="Deshacer pago"' in client.get("/programados/").get_data(as_text=True)
+    assert 'aria-label="Marcar como recibido"' in client.get("/").get_data(as_text=True)

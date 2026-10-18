@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from '_macros.html' import monto, boton_post %}
+{% from '_macros.html' import monto, boton_post, boton_icono_post %}
 {% block titulo %}Tarjetas{% endblock %}
 
 {% block contenido %}
@@ -216,7 +216,7 @@
         <td>{{ 'Avance' if c.tipo == 'avance' else 'Compra' }}</td>
         <td class="num">{{ c.monto_total|clp }}</td>
         <td>{% if c.num_cuotas > 1 %}{{ c.num_cuotas }} cuotas de {{ c.valor_cuota|clp }}{% if c.con_interes %} <small class="sub">(con interés ≈ {{ (c.valor_cuota * c.num_cuotas - c.monto_total)|clp }})</small>{% endif %}{% else %}Contado{% endif %}</td>
-        <td class="acciones-fila">{{ boton_post(url_for('tarjetas.eliminar_compra', id=c.id), 'Eliminar', 'peligro', '¿Eliminar esta compra con todas sus cuotas?') }}</td>
+        <td class="acciones-fila">{{ boton_icono_post(url_for('tarjetas.eliminar_compra', id=c.id), 'eliminar', 'Eliminar compra', 'peligro', '¿Eliminar esta compra con todas sus cuotas?') }}</td>
       </tr>
     {% endfor %}
     </tbody>

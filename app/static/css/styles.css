@@ -115,6 +115,14 @@ small, .sub { color: var(--suave); font-size: .82rem; }
 .tabla tr.inactivo td { color: var(--suave); }
 .acciones-fila { white-space: nowrap; text-align: right; }
 .acciones-fila > * { vertical-align: middle; }
+.acciones-fila > * + * { margin-left: .3rem; }
+/* botones de acción con ícono */
+.btn-icono { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--borde); border-radius: 8px; background: var(--superficie); color: var(--suave); cursor: pointer; text-decoration: none; vertical-align: middle; }
+.btn-icono:hover { background: var(--superficie-2); color: var(--texto); }
+.btn-icono.peligro:hover { color: var(--negativo); border-color: var(--negativo); }
+.btn-icono.primario { background: var(--primario); border-color: var(--primario); color: var(--sobre-primario); }
+.btn-icono.primario:hover { background: var(--primario-hover); border-color: var(--primario-hover); color: var(--sobre-primario); }
+.ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .resumen-filtro { display: flex; gap: 1.2rem; flex-wrap: wrap; margin: 0 0 .6rem; }
 .etiqueta-estado { font-size: .72rem; padding: .1rem .5rem; border-radius: 99px; border: 1px solid var(--borde); color: var(--suave); }
 .etiqueta-estado.pagado { color: var(--positivo); border-color: var(--positivo); }
@@ -142,13 +150,6 @@ input[type="radio"] { width: auto; }
 .opcion-tipo input { accent-color: var(--sobre-primario); }
 .formulario-chico { display: flex; flex-wrap: wrap; gap: .4rem; align-items: end; }
 .formulario-chico input, .formulario-chico select { width: auto; max-width: 150px; padding: .3rem .5rem; }
-.formulario-chico.desplegable { flex-direction: column; align-items: stretch; background: var(--superficie-2); border: 1px solid var(--borde); border-radius: 10px; padding: .7rem; margin-top: .4rem; text-align: left; min-width: 210px; }
-.formulario-chico.desplegable input, .formulario-chico.desplegable select { max-width: none; width: 100%; }
-details.pagar { display: inline-block; text-align: left; }
-details.pagar summary { list-style: none; cursor: pointer; display: inline-block; }
-details.pagar summary::-webkit-details-marker { display: none; }
-details.pagar[open] { position: relative; }
-details.pagar[open] .desplegable { position: absolute; right: 0; z-index: 5; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
 
 .pestanas { display: flex; gap: .3rem; overflow-x: auto; margin-bottom: 1rem; border-bottom: 1px solid var(--borde); }
 .pestanas a { padding: .5rem .9rem; text-decoration: none; color: var(--suave); border-bottom: 3px solid transparent; white-space: nowrap; }
