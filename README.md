@@ -76,13 +76,20 @@ La idea es poder comprar con la tarjeta, dejar tu plata en cuentas que rinden y 
   «Deshacer» o borrar ese movimiento lo deja pendiente otra vez.
 - **Transferencias** no son gasto ni ingreso. **Créditos:** la cuota completa es gasto (categorías «Crédito hipotecario» y
   «Crédito de consumo»); cuotas en UF se estiman con el valor de la UF que escribas en *Parámetros*.
-- **Tarjetas, sin doble conteo.** Cada pesos se cuenta una sola vez:
-  - la **compra al contado y la primera cuota** son gasto el día de la compra (así baja tu disponible de inmediato);
-  - las **cuotas 2, 3…** son gasto en el mes en que se facturan y, mientras el corte no llega, «comprometido» del mes;
-  - el **interés** de una compra con interés y los **intereses y comisiones** del estado de cuenta van a «Costos financieros»;
-  - el **pago de la tarjeta no es gasto**: baja la cuenta y la deuda;
-  - un **avance no es gasto ni ingreso**: el dinero entra a una cuenta y se devuelve en cuotas (sus cuotas del mes cuentan
-    como comprometido).
+- **Tarjetas: lo comprado no es dinero que salió.** Cada peso se cuenta una sola vez:
+  - **«Gastado hasta hoy» es solo dinero que ya salió de tus cuentas.** Una compra con tarjeta no lo sube: queda como
+    **«por pagar con tarjeta»**, dentro de lo comprometido, y **baja tu disponible de inmediato** (así no gastas dos veces
+    lo que ya debes). La compra al contado y la 1.ª cuota cuentan en el mes de la compra; las cuotas 2, 3… en el mes en
+    que se facturan.
+  - **Al pagar la tarjeta, ese monto pasa de «por pagar» a «gastado» y el disponible no cambia.** El pago nunca es un gasto
+    nuevo. Los pagos se aplican a la deuda **más antigua primero**: si cubren compras de meses anteriores (ya descontadas
+    entonces) no cambian nada este mes; si cubren la **deuda que ya tenías antes de usar la app** (cupo utilizado inicial),
+    sí bajan el disponible, porque esa plata no estaba descontada en ningún mes. Al registrar un pago, la app te avisa a
+    cuál de estos casos corresponde.
+  - La torta por categoría sigue mostrando **en qué gastas** (las compras con tarjeta por su categoría), por lo que su total
+    puede diferir de «Gastado hasta hoy».
+  - El **interés** de una compra con interés y los **intereses y comisiones** del estado de cuenta van a «Costos financieros».
+  - Un **avance no es gasto ni ingreso**: el dinero entra a una cuenta y sus cuotas son «por pagar» en el mes en que se facturan.
 - **Eliminar:** si el registro (cuenta, categoría, tarjeta, crédito, ingreso recurrente) tiene historial, se **archiva**
   (conserva el historial, desaparece de listas y totales, se puede reactivar); si no, se borra. Una cuenta con saldo no se
   elimina y siempre existe exactamente una cuenta principal. Una compra con tarjeta se elimina completa, con todas sus cuotas.
@@ -92,9 +99,8 @@ La idea es poder comprar con la tarjeta, dejar tu plata en cuentas que rinden y 
 
 - Mes **calendario** para ingresos, gastos y comprometido; lo que sobra de un mes **no** se arrastra al siguiente.
 - Un **gasto no puede tener fecha futura** (los pagos futuros van en gastos programados).
-- **Compra al contado en la fecha de compra, no en la de facturación:** para que el disponible baje cuando de verdad
-  comprometes la plata. Si una compra se factura el mes siguiente, igual pesa solo en el mes en que la hiciste. Las cuotas
-  siguientes sí van al mes de su facturación.
+- **Comprar con tarjeta baja el disponible al comprar, pero no sube «Gastado»** (opción B, elegida por el usuario): el dinero
+  no ha salido, así que se muestra como «por pagar con tarjeta» y pasa a «gastado» cuando pagas la tarjeta.
 - Los movimientos de tarjeta **no se editan**: se borran y se vuelven a registrar (así sus cuotas y periodos no se desfasan).
 - El valor de la cuota de una compra se escribe como lo informa el banco; si suma más que el precio, se marca «con interés»
   y la diferencia se reparte en partes iguales entre las cuotas.

@@ -4,7 +4,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from ..db import db
 from ..models import CompraTarjeta, Cuenta, EstadoCuentaTarjeta, TarjetaCredito
 from ..reloj import hoy
-from ..services import tarjetas, validacion as v
+from ..services import fechas, tarjetas, validacion as v
 from ..services.formato import clp
 from ..services.programados import ErrorNegocio
 from ..services.saldos import saldos_de_cuentas
@@ -124,8 +124,14 @@ def pagar(tarjeta_id: int):
             estado = db.session.get(EstadoCuentaTarjeta, int(f["estado_id"]))
             if estado is None or estado.tarjeta_id != tarjeta.id:
                 raise ErrorValidacion("Periodo: opción inválida.")
+        mes_pago = fechas.mes_clave(fecha_pago)
+        antes = tarjetas.tarjetas_del_mes(mes_pago, hoy())
         r = tarjetas.registrar_pago(tarjeta, cuenta, v.monto(f.get("monto"), "Monto"), fecha_pago, estado, hoy())
-        flash(f"Pago de {clp(r.movimiento.monto)} registrado desde {cuenta.nombre}. No cuenta como gasto: baja tu cuenta y la deuda.", "ok")
+        despues = tarjetas.tarjetas_del_mes(mes_pago, hoy())
+        flash(f"Pago de {clp(r.movimiento.monto)} registrado desde {cuenta.nombre}. Baja tu cuenta y la deuda de la tarjeta; "
+              "no es un gasto nuevo (ya lo descontaste al comprar).", "ok")
+        for aviso in tarjetas.explicar_pago(antes, despues):
+            flash(aviso, "info")
         if estado is not None and r.es_menos_que_facturado:
             aprox = f" (aproximadamente {clp(r.interes_aprox)} de interés al mes con tu tasa de rotativo)" if r.interes_aprox else ""
             flash(f"Ojo: quedan {clp(r.pendiente)} sin pagar de ese estado. Pasarán al mes siguiente con intereses{aprox}.", "info")

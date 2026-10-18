@@ -150,3 +150,65 @@ def test_cupo_utilizado_estimado():
 def test_dias_para():
     assert calc.dias_para(date(2026, 10, 20), date(2026, 10, 17)) == 3
     assert calc.dias_para(date(2026, 10, 5), date(2026, 10, 17)) == -12
+
+
+# --- aplicación de pagos (FIFO) para el disponible ---------------------------------------------------
+
+def aplicar(deuda_inicial, meses, objetivo="2026-10"):
+    return calc.aplicar_pagos_fifo(deuda_inicial, meses, objetivo)
+
+
+def test_una_compra_sin_pagar_queda_por_pagar_y_no_es_gastado():
+    a = aplicar(0, [("2026-10", 50_000, 0)])
+    assert (a.cargos, a.por_pagar, a.gastado) == (50_000, 50_000, 0)
+
+
+def test_al_pagar_en_el_mismo_mes_pasa_de_por_pagar_a_gastado():
+    a = aplicar(0, [("2026-10", 50_000, 50_000)])
+    assert (a.por_pagar, a.gastado, a.liberado) == (0, 50_000, 0)
+    assert a.por_pagar + a.gastado == 50_000                    # el disponible no cambia al pagar
+
+
+def test_pago_parcial_del_mes():
+    a = aplicar(0, [("2026-10", 100_000, 30_000)])
+    assert (a.por_pagar, a.gastado) == (70_000, 30_000)
+
+
+def test_pagar_en_octubre_lo_comprado_en_septiembre_no_afecta_octubre():
+    a = aplicar(0, [("2026-09", 90_000, 0), ("2026-10", 0, 90_000)])
+    assert (a.liberado, a.gastado, a.por_pagar, a.cargos) == (90_000, 0, 0, 0)
+
+
+def test_los_pagos_cubren_primero_lo_mas_antiguo():
+    a = aplicar(0, [("2026-09", 100_000, 0), ("2026-10", 60_000, 130_000)])
+    assert a.liberado == 100_000                                  # primero septiembre
+    assert (a.pagado_del_mes, a.por_pagar) == (30_000, 30_000)    # lo que sobra, a octubre
+
+
+def test_pagar_la_deuda_que_ya_tenias_al_empezar_si_pesa_en_el_mes():
+    """Esa deuda no estaba descontada en ningún mes: al pagarla sale plata nueva."""
+    a = aplicar(180_000, [("2026-10", 50_000, 100_000)])
+    assert a.pagado_deuda_previa == 100_000 and a.gastado == 100_000
+    assert a.por_pagar == 50_000                                  # la compra de octubre sigue por pagar
+
+
+def test_un_pago_que_no_corresponde_a_ninguna_deuda_cuenta_como_gastado():
+    a = aplicar(0, [("2026-10", 0, 20_000)])
+    assert (a.exceso, a.gastado) == (20_000, 20_000)
+
+
+def test_lo_que_se_pago_antes_no_vuelve_a_aparecer_en_meses_siguientes():
+    meses = [("2026-09", 100_000, 100_000), ("2026-10", 0, 0), ("2026-11", 80_000, 0)]
+    assert aplicar(0, meses, "2026-11").por_pagar == 80_000
+    assert aplicar(0, meses, "2026-10") == calc.AplicacionPagos(0, 0, 0, 0, 0, 0)
+
+
+def test_meses_sin_movimiento_y_orden_cualquiera_de_la_lista():
+    a = aplicar(0, [("2026-10", 0, 40_000), ("2026-08", 40_000, 0)])
+    assert a.liberado == 40_000                                   # agosto sin pagar, pagado en octubre
+    assert aplicar(0, [], "2026-10") == calc.AplicacionPagos(0, 0, 0, 0, 0, 0)
+
+
+def test_los_meses_posteriores_al_objetivo_se_ignoran():
+    a = aplicar(0, [("2026-10", 50_000, 0), ("2026-12", 999_000, 999_000)])
+    assert a.por_pagar == 50_000

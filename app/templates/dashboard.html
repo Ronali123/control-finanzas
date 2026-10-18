@@ -30,12 +30,12 @@
   <article class="kpi">
     <span class="kpi-titulo">− Gastado hasta hoy</span>
     <strong>{{ e.gastado_hasta_hoy|clp }}</strong>
-    <small>Gastos registrados este mes{% if cuotas_tarjeta.gastado %} (incluye {{ cuotas_tarjeta.gastado|clp }} de cuotas de tarjeta ya facturadas){% endif %}</small>
+    <small>Dinero que ya salió este mes{% if cuotas_tarjeta.pagado %} (incluye {{ cuotas_tarjeta.pagado|clp }} de pagos de tarjeta){% endif %}</small>
   </article>
   <article class="kpi">
     <span class="kpi-titulo">− Comprometido pendiente</span>
     <strong>{{ e.comprometido_pendiente|clp }}</strong>
-    <small>Gastos programados sin pagar{% if cuotas_tarjeta.comprometido %} + {{ cuotas_tarjeta.comprometido|clp }} en cuotas de tarjeta{% endif %} <a href="{{ url_for('programados.lista') }}">ver</a></small>
+    <small>Gastos programados sin pagar{% if cuotas_tarjeta.por_pagar %} + {{ cuotas_tarjeta.por_pagar|clp }} por pagar con tarjeta{% endif %} <a href="{{ url_for('programados.lista') }}">ver</a></small>
   </article>
   <article class="kpi">
     <span class="kpi-titulo">− Ahorro planificado</span>

@@ -35,11 +35,12 @@ def resumen_mes(hoy: date) -> dict:
             pendientes_de_recibir.append(ip)
     esperados = registrados_a_futuro + sum(ip.monto for ip in pendientes_de_recibir)
 
-    # tarjetas: las cuotas 2, 3... que se facturan este mes (la compra al contado y la 1.ª cuota ya son gasto registrado)
-    cuotas = tarjetas.tarjetas_del_mes(mes, hoy)
-    gastado = cuotas.gastado + _suma(db.session.query(func.sum(Movimiento.monto)).filter(
-        Movimiento.tipo == "gasto", Movimiento.fecha >= inicio, Movimiento.fecha <= hoy))
-    comprometido = cuotas.comprometido + _suma(db.session.query(func.sum(InstanciaGastoProgramado.monto_estimado)).filter(
+    # «Gastado» = dinero que ya salió de tus cuentas. Lo comprado con tarjeta (movimientos con tarjeta_id) no cuenta aquí:
+    # queda «por pagar con tarjeta» dentro de lo comprometido y pasa a gastado recién cuando pagas la tarjeta.
+    tarjetas_mes = tarjetas.tarjetas_del_mes(mes, hoy)
+    gastado = tarjetas_mes.pagado + _suma(db.session.query(func.sum(Movimiento.monto)).filter(
+        Movimiento.tipo == "gasto", Movimiento.tarjeta_id.is_(None), Movimiento.fecha >= inicio, Movimiento.fecha <= hoy))
+    comprometido = tarjetas_mes.por_pagar + _suma(db.session.query(func.sum(InstanciaGastoProgramado.monto_estimado)).filter(
         InstanciaGastoProgramado.mes == mes, InstanciaGastoProgramado.estado == "pendiente"))
 
     entrada = EntradaDisponible(
@@ -49,7 +50,7 @@ def resumen_mes(hoy: date) -> dict:
     )
     resultado = calcular_disponible(entrada)
     return {
-        "mes": mes, "entrada": entrada, "resultado": resultado, "tarjetas": cuotas,
+        "mes": mes, "entrada": entrada, "resultado": resultado, "tarjetas": tarjetas_mes,
         "ingresos_por_recibir": pendientes_de_recibir,
         "fecha_ingreso_esperado": {
             ip.id: fechas.fecha_en_mes(hoy.year, hoy.month, ip.dia) for ip in pendientes_de_recibir},

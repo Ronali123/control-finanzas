@@ -147,7 +147,7 @@ def test_pagar_la_tarjeta_desde_la_cuenta_principal(client, base, tarjeta):
     client.post(f"/tarjetas/periodo/{sep.id}/real", data={"monto_facturado": "200.000", "pago_minimo": "40.000"})
     r = client.post(f"/tarjetas/{tarjeta.id}/pagar", data={"estado_id": sep.id, "monto": "200.000", "cuenta_id": base["principal"].id,
                                                           "fecha": "2026-10-04"}, follow_redirects=True)
-    assert "No cuenta como gasto" in r.get_data(as_text=True)
+    assert "no es un gasto nuevo" in r.get_data(as_text=True)
     pago = Movimiento.query.filter_by(tipo="pago_tarjeta").one()
     assert (pago.monto, pago.cuenta_id, pago.estado_cuenta_id) == (200_000, base["principal"].id, sep.id)
 
@@ -232,3 +232,37 @@ def test_migrar_agrega_las_columnas_nuevas_sin_perder_datos(tmp_path):
         assert tuple(fila) == ("Itaú Mastercard", 1_500_000, 210, 0)       # los datos viejos intactos
         assert c.execute(text("SELECT descripcion FROM movimiento")).scalar() == "Pan"
     assert migrar(motor) == []                                            # repetirla no hace nada
+
+
+# --- el aviso explica a dónde fue el pago ---------------------------------------------------------
+
+def _pagar(client, base, tarjeta, monto, fecha="2026-10-17"):
+    return client.post(f"/tarjetas/{tarjeta.id}/pagar", data={"monto": monto, "cuenta_id": base["principal"].id, "fecha": fecha},
+                       follow_redirects=True).get_data(as_text=True)
+
+
+def test_el_aviso_dice_que_el_pago_paso_de_por_pagar_a_gastado(client, base, tarjeta):
+    client.post("/movimientos/nuevo", data=gasto(base, tarjeta, fecha="2026-10-17", monto="50.000"))
+    html = _pagar(client, base, tarjeta, "50.000")
+    assert "$50.000 pasaron de «por pagar con tarjeta» a gastado" in html and "tu disponible no cambia" in html
+
+
+def test_el_aviso_dice_cuando_el_pago_cubrio_compras_de_meses_anteriores(client, base, tarjeta):
+    client.post("/movimientos/nuevo", data=gasto(base, tarjeta, fecha="2026-09-10", monto="90.000"))
+    html = _pagar(client, base, tarjeta, "90.000")
+    assert "$90.000 cubrieron compras de meses anteriores" in html and "tu disponible no cambia" in html
+
+
+def test_el_aviso_dice_cuando_el_pago_si_baja_el_disponible(client, base, tarjeta):
+    tarjeta.cupo_utilizado_inicial = 180_000
+    db.session.commit()
+    html = _pagar(client, base, tarjeta, "100.000")
+    assert "$100.000 corresponden a deuda anterior a la app" in html and "sí baja tu disponible" in html
+
+
+def test_un_pago_mixto_se_reparte_en_el_aviso(client, base, tarjeta):
+    client.post("/movimientos/nuevo", data=gasto(base, tarjeta, fecha="2026-09-10", monto="40.000"))     # septiembre
+    client.post("/movimientos/nuevo", data=gasto(base, tarjeta, fecha="2026-10-17", monto="50.000"))     # octubre
+    html = _pagar(client, base, tarjeta, "90.000")
+    assert "$40.000 cubrieron compras de meses anteriores" in html
+    assert "$50.000 pasaron de «por pagar con tarjeta» a gastado" in html

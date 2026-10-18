@@ -62,16 +62,16 @@ def test_compra_en_cuotas_solo_cuenta_la_primera_cuota_hoy(tarjeta, base):
     assert disponible() == antes - 40_000
 
 
-def test_cuotas_siguientes_son_comprometido_antes_del_corte_y_gasto_despues(tarjeta, base):
+def test_cuotas_siguientes_son_por_pagar_en_el_mes_en_que_se_facturan(tarjeta, base):
     comprar(tarjeta, base, 120_000, cuotas=3, valor_cuota=40_000)
     octubre = tarjetas.tarjetas_del_mes("2026-10", HOY)
-    assert (octubre.gastado, octubre.comprometido) == (0, 0)                       # la 1.ª cuota ya es un gasto registrado
+    assert (octubre.cargos, octubre.por_pagar, octubre.pagado) == (40_000, 40_000, 0)      # la 1.ª cuota
     antes_del_corte = tarjetas.tarjetas_del_mes("2026-11", date(2026, 11, 10))
-    assert (antes_del_corte.gastado, antes_del_corte.comprometido) == (0, 40_000)  # cuota 2 por facturar
+    assert (antes_del_corte.cargos, antes_del_corte.por_pagar) == (40_000, 40_000)         # cuota 2, aún sin facturar
+    assert antes_del_corte.por_categoria == {}                                             # todavía no entra a la torta
     despues = tarjetas.tarjetas_del_mes("2026-11", date(2026, 11, 25))
-    assert (despues.gastado, despues.comprometido) == (40_000, 0)                  # ya facturada: gasto del mes
-    assert despues.por_categoria == {base["supermercado"].id: 40_000}
-
+    assert (despues.cargos, despues.por_pagar) == (40_000, 40_000)
+    assert despues.por_categoria == {base["supermercado"].id: 40_000}                      # ya facturada: aparece por categoría
 
 def test_compra_despues_del_corte_se_factura_en_el_periodo_siguiente(tarjeta, base):
     r = comprar(tarjeta, base, 50_000, fecha=date(2026, 10, 21))
@@ -84,7 +84,7 @@ def test_compra_con_interes_separa_el_interes_en_costos_financieros(tarjeta, bas
     assert [(m.monto, m.categoria.nombre) for m in movs] == [(25_000, "Supermercado"), (3_000, "Costos financieros")]
     noviembre = tarjetas.tarjetas_del_mes("2026-11", date(2026, 11, 25))
     costos = Categoria.query.filter_by(nombre="Costos financieros").one()
-    assert noviembre.gastado == 28_000
+    assert noviembre.cargos == 28_000
     assert noviembre.por_categoria == {base["supermercado"].id: 25_000, costos.id: 3_000}
 
 
@@ -339,3 +339,73 @@ def test_disponible_no_cuenta_dos_veces_una_compra_en_cuotas(tarjeta, base):
     antes = disponible()
     comprar(tarjeta, base, 300_000, cuotas=3, valor_cuota=100_000)
     assert disponible() == antes - 100_000
+
+
+# --- «Gastado» es dinero que salió; lo comprado con tarjeta queda «por pagar» -------------------------
+
+def entrada():
+    return consultas.resumen_mes(HOY)["entrada"]
+
+
+def test_comprar_con_tarjeta_no_es_dinero_que_salio_pero_baja_el_disponible(tarjeta, base):
+    antes = disponible()
+    comprar(tarjeta, base, 50_000, fecha=HOY)
+    assert entrada().gastado_hasta_hoy == 0                  # el dinero no ha salido de ninguna cuenta
+    assert entrada().comprometido_pendiente == 50_000        # queda «por pagar con tarjeta»
+    assert disponible() == antes - 50_000                    # y el disponible lo protege
+    assert consultas.resumen_mes(HOY)["tarjetas"].por_pagar == 50_000
+
+
+def test_al_pagar_la_tarjeta_el_monto_pasa_de_por_pagar_a_gastado_sin_cambiar_el_disponible(tarjeta, base):
+    comprar(tarjeta, base, 50_000, fecha=HOY)
+    despues_de_comprar = disponible()
+    tarjetas.registrar_pago(tarjeta, base["principal"], 50_000, HOY, None, HOY)
+    assert (entrada().gastado_hasta_hoy, entrada().comprometido_pendiente) == (50_000, 0)
+    assert disponible() == despues_de_comprar
+    assert saldos_de_cuentas()[base["principal"].id] == 500_000 - 50_000       # ahora sí salió de la cuenta
+
+
+def test_pago_parcial_mueve_solo_lo_pagado(tarjeta, base):
+    comprar(tarjeta, base, 50_000, fecha=HOY)
+    despues_de_comprar = disponible()
+    tarjetas.registrar_pago(tarjeta, base["principal"], 30_000, HOY, None, HOY)
+    assert (entrada().gastado_hasta_hoy, entrada().comprometido_pendiente) == (30_000, 20_000)
+    assert disponible() == despues_de_comprar
+
+
+def test_pagar_en_el_mes_siguiente_lo_comprado_antes_no_vuelve_a_bajar_el_disponible(tarjeta, base):
+    """Se compró en septiembre (ya descontado entonces) y se paga en octubre: octubre no se entera."""
+    comprar(tarjeta, base, 90_000, fecha=date(2026, 9, 10))
+    antes = disponible()
+    tarjetas.registrar_pago(tarjeta, base["principal"], 90_000, date(2026, 10, 4), None, HOY)
+    assert disponible() == antes and entrada().gastado_hasta_hoy == 0
+    assert consultas.resumen_mes(HOY)["tarjetas"].liberado == 90_000
+
+
+def test_pagar_la_deuda_que_ya_tenias_antes_de_usar_la_app_si_baja_el_disponible(tarjeta, base):
+    tarjeta.cupo_utilizado_inicial = 180_000
+    db.session.commit()
+    antes = disponible()
+    tarjetas.registrar_pago(tarjeta, base["principal"], 100_000, HOY, None, HOY)
+    assert disponible() == antes - 100_000                   # es plata que no estaba descontada en ningún mes
+    assert entrada().gastado_hasta_hoy == 100_000
+
+
+def test_la_torta_por_categoria_sigue_mostrando_las_compras_con_tarjeta(tarjeta, base):
+    comprar(tarjeta, base, 50_000, fecha=HOY)
+    por_categoria = consultas.gastos_por_categoria(date(2026, 10, 1), HOY)
+    assert (por_categoria[0]["nombre"], por_categoria[0]["total"]) == ("Supermercado", 50_000)
+    assert entrada().gastado_hasta_hoy == 0                  # aunque «Gastado» no lo cuente
+
+
+def test_un_gasto_pagado_con_una_cuenta_sigue_siendo_dinero_que_salio(tarjeta, base):
+    db.session.add(Movimiento(fecha=HOY, monto=20_000, descripcion="Pan", tipo="gasto",
+                              categoria_id=base["supermercado"].id, cuenta_id=base["principal"].id))
+    db.session.commit()
+    assert entrada().gastado_hasta_hoy == 20_000 and entrada().comprometido_pendiente == 0
+
+
+def test_el_dashboard_explica_el_por_pagar_con_tarjeta(client, base, tarjeta):
+    comprar(tarjeta, base, 50_000, fecha=HOY)
+    html = client.get("/").get_data(as_text=True)
+    assert "por pagar con tarjeta" in html and "Dinero que ya salió" in html

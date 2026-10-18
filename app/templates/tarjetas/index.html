@@ -16,7 +16,7 @@
     <li><strong>Pago total:</strong> lo que pagarías para dejar la tarjeta en cero.</li>
     <li><strong>Pago mínimo:</strong> solo se anota como dato. Pagar el mínimo deja un saldo que se arrastra al mes siguiente con intereses.</li>
     <li><strong>Periodos:</strong> las fechas cambian cada mes. Ingresa las del mes actual y del siguiente tal como las ves en la app de tu banco; lo que falte se estima y se marca como «estimado».</li>
-    <li><strong>Comprar con la tarjeta:</strong> usa «+ Gasto» y elige «Tarjeta» en «Pagar con» (contado o en cuotas).</li>
+    <li><strong>Comprar con la tarjeta:</strong> usa «+ Gasto» y elige «Tarjeta» en «Pagar con» (contado o en cuotas). La compra no es dinero que salió: queda «por pagar con tarjeta» y baja tu disponible. Al pagar la tarjeta pasa a «gastado» y el disponible no cambia.</li>
   </ul>
 </section>
 
@@ -181,7 +181,7 @@
       <button type="button" class="btn chico secundario" data-llenar="total">Pagar total</button>
       <button class="btn primario">Registrar pago</button>
     </div>
-    <p class="ayuda ancho">El pago no es un gasto: baja el saldo de la cuenta y la deuda de la tarjeta. Si pagas menos del facturado, te aviso cuánto queda con intereses.</p>
+    <p class="ayuda ancho">El pago baja el saldo de la cuenta y la deuda de la tarjeta; pasa de «por pagar con tarjeta» a «gastado» sin cambiar tu disponible. Si pagas menos del facturado, te aviso cuánto queda con intereses.</p>
   </form>
 
   {# --- proyección de cuotas --- #}
