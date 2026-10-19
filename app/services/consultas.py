@@ -107,7 +107,7 @@ def proximos_vencimientos(hoy: date, dias: int = 10, resumenes_tarjetas=()) -> l
             continue
         venc = fechas.fecha_en_mes(año_sig, mes_sig, gp.dia_vencimiento)
         if venc <= limite:
-            items.append({"nombre": gp.nombre, "fecha": venc, "monto": monto_estimado(gp, valor_uf),
+            items.append({"nombre": gp.nombre, "fecha": venc, "monto": monto_estimado(gp, valor_uf, clave_sig),
                           "vencido": False, "instancia_id": None})
     for r in resumenes_tarjetas:  # pagos de tarjeta: estados ya cerrados con saldo por pagar
         for f in r.filas:

@@ -26,6 +26,11 @@ def mes_siguiente(año: int, mes: int) -> tuple[int, int]:
     return (año + 1, 1) if mes == 12 else (año, mes + 1)
 
 
+def mes_anterior(clave: str) -> str:
+    año, mes = partir_mes(clave)
+    return f"{año - 1:04d}-12" if mes == 1 else f"{año:04d}-{mes - 1:02d}"
+
+
 def rango_mes(clave: str) -> tuple[date, date]:
     """Primer y último día del mes."""
     año, mes = partir_mes(clave)

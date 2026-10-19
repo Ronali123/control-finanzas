@@ -1,8 +1,10 @@
 """Parámetros globales (tabla Configuracion): ahorro mensual planificado y valor de la UF."""
 from ..db import db
 from ..models import Configuracion
+from .presupuesto_calculo import VENTANA_POR_DEFECTO, VENTANAS_PROMEDIO
 
 AHORRO_MENSUAL = "ahorro_mensual"
+VENTANA_PROMEDIO = "ventana_promedio"  # meses que promedian los variables recurrentes
 VALOR_UF = "valor_uf"            # centésimas de peso
 VALOR_UF_FECHA = "valor_uf_fecha"  # ISO, informativo
 
@@ -29,6 +31,12 @@ def _entero(clave: str) -> int:
 
 def ahorro_mensual() -> int:
     return _entero(AHORRO_MENSUAL)
+
+
+def ventana_promedio() -> int:
+    """Cuántos meses pagados promedian los gastos variables recurrentes (3, 6 o 12)."""
+    ventana = _entero(VENTANA_PROMEDIO)
+    return ventana if ventana in VENTANAS_PROMEDIO else VENTANA_POR_DEFECTO
 
 
 def valor_uf() -> int:

@@ -2,7 +2,7 @@
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from ..db import db
-from ..models import Categoria, Cuenta, GastoProgramado, InstanciaGastoProgramado
+from ..models import Categoria, Cuenta, GastoProgramado, InstanciaGastoProgramado, TIPOS_GASTO_PROGRAMADO
 from ..reloj import hoy
 from ..services import ajustes, fechas, programados, validacion as v
 from ..services.validacion import ErrorValidacion
@@ -20,13 +20,14 @@ def _leer(form, existente: GastoProgramado | None = None) -> dict:
     categoria = db.session.get(Categoria, int(form["categoria_id"])) if (form.get("categoria_id") or "").isdigit() else None
     if categoria is None or categoria.tipo != "gasto":
         raise ErrorValidacion("Categoría: elige una categoría de gasto.")
+    tipo = v.una_de(form.get("tipo") or (existente.tipo if existente else "fijo"), "Tipo", TIPOS_GASTO_PROGRAMADO)
     return {
         "nombre": v.requerido(form.get("nombre"), "Nombre", 80),
         "categoria_id": categoria.id,
-        "monto": v.monto(form.get("monto"), "Monto mensual"),
+        "monto": v.monto(form.get("monto"), "Monto mensual" if tipo == "fijo" else "Monto estimado inicial"),
         "dia_vencimiento": v.dia_del_mes(form.get("dia_vencimiento"), "Día de vencimiento"),
         "cuenta_id": cuenta_id,
-        "tipo": "fijo",  # Fase 1: solo fijos; los variables recurrentes llegan en la Fase 2
+        "tipo": tipo,
     }
 
 
@@ -57,7 +58,7 @@ def nuevo():
         db.session.add(GastoProgramado(**_leer(request.form)))
         db.session.commit()
         programados.generar_instancias(fechas.mes_clave(hoy()))
-        flash("Gasto fijo creado. Ya aparece como pendiente este mes.", "ok")
+        flash("Gasto creado. Ya aparece como pendiente este mes.", "ok")
     except ErrorValidacion as error:
         flash(str(error), "error")
     return redirect(url_for("programados.lista"))
@@ -73,18 +74,29 @@ def editar(id: int):
         try:
             for campo, valor in _leer(request.form, gasto).items():
                 setattr(gasto, campo, valor)
-            # las instancias pendientes toman el nuevo monto; las pagadas quedan como están
-            for inst in gasto.instancias:
-                if inst.estado == "pendiente":
-                    inst.monto_estimado = gasto.monto
             db.session.commit()
-            flash("Gasto fijo actualizado.", "ok")
+            # las instancias pendientes toman el nuevo monto (o promedio); las pagadas quedan como están
+            programados.generar_instancias(fechas.mes_clave(hoy()))
+            flash("Gasto actualizado.", "ok")
             return redirect(url_for("programados.lista"))
         except ErrorValidacion as error:
             flash(str(error), "error")
     return render_template(
         "programados/form.html", gasto=gasto, valores=request.form if request.method == "POST" else None,
         categorias=Categoria.query.filter_by(tipo="gasto", activa=True).order_by(Categoria.nombre).all())
+
+
+@bp.route("/<int:id>/historial")
+def historial(id: int):
+    """Lo pagado mes a mes por un servicio, contra lo que se había estimado."""
+    gasto = db.get_or_404(GastoProgramado, id)
+    pagadas = programados.historial_variable(gasto)
+    ventana = ajustes.ventana_promedio()
+    return render_template(
+        "programados/historial.html", gasto=gasto, pagadas=pagadas, ventana=ventana,
+        estimado_proximo=programados.estimar_variable(gasto, fechas.mes_clave(hoy())),
+        promedio_total=(sum(i.monto_real for i in pagadas) // len(pagadas)) if pagadas else None,
+        maximo=max((i.monto_real for i in pagadas), default=0))
 
 
 @bp.route("/<int:id>/eliminar", methods=["POST"])

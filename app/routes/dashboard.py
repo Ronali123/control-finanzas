@@ -3,7 +3,7 @@ from flask import Blueprint, render_template
 
 from ..models import Credito, Cuenta, TarjetaCredito
 from ..reloj import hoy
-from ..services import consultas, fechas, programados, tarjetas
+from ..services import consultas, fechas, presupuesto, programados, tarjetas
 
 bp = Blueprint("dashboard", __name__)
 
@@ -23,7 +23,7 @@ def index():
     cuentas_resumen = consultas.resumen_cuentas(cuentas)
     principal = next((c for c in cuentas if c.tipo == "principal"), None)
     return render_template(
-        "dashboard.html",
+        "dashboard.html", semaforo=presupuesto.semaforo_del_mes(fecha_hoy),
         r=resumen["resultado"], e=resumen["entrada"], mes=mes,
         ingresos_por_recibir=resumen["ingresos_por_recibir"],
         fecha_ingreso_esperado=resumen["fecha_ingreso_esperado"],

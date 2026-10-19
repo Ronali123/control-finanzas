@@ -211,3 +211,22 @@ details.agregar { margin: .6rem 0; }
 
 /* el atributo hidden debe ganarle a cualquier display definido arriba */
 [hidden] { display: none !important; }
+
+/* --- Presupuesto y semáforo (Fase 2) --- */
+.atencion { color: var(--atencion); }
+.barra-pres { height: 12px; min-width: 120px; background: var(--superficie-2); border-radius: 6px; overflow: hidden; }
+.barra-pres i { display: block; height: 100%; border-radius: 6px; }
+.barra-pres.verde i { background: var(--positivo); }
+.barra-pres.amarillo i { background: var(--atencion); }
+.barra-pres.rojo i { background: var(--negativo); }
+.celda-avance { min-width: 150px; }
+.tabla td input[data-miles] { width: 9rem; text-align: right; }
+.barra-celda { min-width: 120px; }
+.etiqueta-estado.verde { color: var(--positivo); border-color: var(--positivo); }
+.etiqueta-estado.amarillo { color: var(--atencion); border-color: var(--atencion); }
+.etiqueta-estado.rojo { color: var(--negativo); border-color: var(--negativo); }
+.semaforo { border-left-width: 6px; }
+.semaforo.verde { border-left-color: var(--positivo); background: var(--positivo-fondo); }
+.semaforo.amarillo { border-left-color: var(--atencion); background: var(--atencion-fondo); }
+.semaforo.rojo { border-left-color: var(--negativo); background: var(--negativo-fondo); }
+.semaforo h2 { margin-top: 0; }

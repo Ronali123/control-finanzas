@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import monto %}
+{% block titulo %}Presupuesto{% endblock %}
+
+{% block contenido %}
+<div class="encabezado-pagina con-acciones">
+  <h1>Presupuesto</h1>
+  <form method="get" class="en-linea"><label class="campo en-linea"><span class="etiqueta">Mes</span>
+    <input type="month" name="mes" value="{{ mes }}" onchange="this.form.submit()"></label></form>
+</div>
+
+{% if semaforo %}
+<section class="panel semaforo {{ semaforo.color }}" aria-label="Semáforo del mes">
+  <h2>Semáforo de {{ mes|mes_nombre }}</h2>
+  <p>Llevas gastado el <strong>{{ semaforo.pct_gastado }}%</strong> del presupuesto y han pasado el <strong>{{ semaforo.pct_dias }}%</strong> de los días.
+    <span class="etiqueta-estado {{ semaforo.color }}">{{ {'verde': 'Vas bien', 'amarillo': 'Cuidado', 'rojo': 'Vas muy rápido'}[semaforo.color] }}</span></p>
+</section>
+{% endif %}
+
+<section class="panel">
+  <h2>{{ mes|mes_nombre }}</h2>
+  <p class="resumen-filtro">
+    <span>Presupuesto total: <strong>{{ total_presupuesto|clp }}</strong></span>
+    <span>Gastado en esas categorías: <strong>{{ total_gastado_con_presupuesto|clp }}</strong></span>
+    <span>Gasto total del mes: <strong>{{ total_gastado|clp }}</strong></span>
+  </p>
+  <p class="ayuda">El gasto por categoría es el mismo de la torta del dashboard: incluye lo comprado con tarjeta por su categoría.
+    Barra <span class="pos">verde</span> bajo 70 %, <span class="atencion">amarilla</span> de 70 a 90 %, <span class="neg">roja</span> sobre 90 %.</p>
+
+  <div class="acciones-form">
+    <form method="post" action="{{ url_for('presupuesto.copiar') }}"><input type="hidden" name="mes" value="{{ mes }}">
+      <button class="btn secundario" {{ 'disabled' if not hay_anterior }} title="Copia los montos del mes anterior a las categorías sin monto">Copiar mes anterior</button></form>
+    <form method="post" action="{{ url_for('presupuesto.sugeridos') }}"><input type="hidden" name="mes" value="{{ mes }}">
+      <button class="btn secundario" title="Usa el presupuesto sugerido de cada categoría (Configuración → Categorías)">Usar sugeridos</button></form>
+  </div>
+
+  <form method="post" action="{{ url_for('presupuesto.guardar') }}" class="formulario">
+    <input type="hidden" name="mes" value="{{ mes }}">
+    <div class="tabla-scroll">
+    <table class="tabla">
+      <thead><tr><th>Categoría</th><th class="num">Presupuesto</th><th class="num">Gastado</th><th>Avance</th><th class="num">Queda</th></tr></thead>
+      <tbody>
+      {% for f in filas %}
+        <tr class="{{ 'inactivo' if not f.categoria.activa }}">
+          <td>{{ f.categoria.icono }} {{ f.categoria.nombre }}{% if not f.categoria.activa %} <span class="etiqueta-estado">archivada</span>{% endif %}
+            {% if not f.presupuesto and f.sugerido %}<br><small class="sub">sugerido {{ f.sugerido|clp }}</small>{% endif %}</td>
+          <td class="num"><input type="text" inputmode="numeric" data-miles name="monto_{{ f.categoria.id }}" value="{{ f.presupuesto|miles if f.presupuesto else '' }}"
+                                 placeholder="$0" autocomplete="off" aria-label="Presupuesto de {{ f.categoria.nombre }}"></td>
+          <td class="num">{{ f.gastado|clp }}</td>
+          <td class="celda-avance">{% if f.presupuesto %}
+            <div class="barra-pres {{ f.color }}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ [f.pct, 100]|min }}"
+                 aria-label="{{ f.categoria.nombre }}: {{ f.pct }}% del presupuesto"><i style="width: {{ [f.pct, 100]|min }}%"></i></div>
+            <small class="sub">{{ f.pct }}%</small>{% else %}<small class="sub">sin presupuesto</small>{% endif %}</td>
+          <td class="num">{% if f.presupuesto %}{{ monto(f.restante) }}{% else %}—{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <div class="acciones-form"><button class="btn primario">Guardar presupuesto</button></div>
+  </form>
+</section>
+{% endblock %}

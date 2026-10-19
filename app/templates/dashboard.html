@@ -21,6 +21,18 @@
   </article>
 </section>
 
+<section class="panel semaforo {{ semaforo.color if semaforo else '' }}" aria-label="Semáforo del mes">
+  <h2>Semáforo del mes</h2>
+  {% if semaforo %}
+    <p>Llevas el <strong>{{ semaforo.pct_gastado }}%</strong> del presupuesto ({{ semaforo.gastado|clp }} de {{ semaforo.presupuesto|clp }})
+      y han pasado el <strong>{{ semaforo.pct_dias }}%</strong> del mes.
+      <span class="etiqueta-estado {{ semaforo.color }}">{{ {'verde': 'Vas bien', 'amarillo': 'Cuidado', 'rojo': 'Vas muy rápido'}[semaforo.color] }}</span>
+      <a href="{{ url_for('presupuesto.index') }}">ver presupuesto</a></p>
+  {% else %}
+    <p class="ayuda">Define tu <a href="{{ url_for('presupuesto.index') }}">presupuesto por categoría</a> para ver si vas gastando a buen ritmo.</p>
+  {% endif %}
+</section>
+
 <section class="tarjetas-kpi" aria-label="Cómo se calcula">
   <article class="kpi">
     <span class="kpi-titulo">Ingresos del mes</span>

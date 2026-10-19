@@ -28,9 +28,10 @@
       {% set gp = i.gasto_programado %}
       <tr>
         <td>{% if gp.categoria %}{{ gp.categoria.icono }} {% endif %}{{ gp.nombre }}
-          {% if gp.credito %}<small class="sub">· cuota {{ gp.credito.cuotas_pagadas + (0 if i.estado == 'pagado' else 1) }} de {{ gp.credito.cuotas_total }}</small>{% endif %}</td>
+          {% if gp.credito %}<small class="sub">· cuota {{ gp.credito.cuotas_pagadas + (0 if i.estado == 'pagado' else 1) }} de {{ gp.credito.cuotas_total }}</small>{% endif %}
+          {% if gp.tipo == 'variable_recurrente' %}<small class="sub">· variable</small>{% endif %}</td>
         <td>{{ i.fecha_vencimiento|dia_mes }}{% if i.estado == 'pendiente' and i.fecha_vencimiento < hoy %} <span class="etiqueta-estado vencido">vencido</span>{% endif %}</td>
-        <td class="num">{{ i.monto_estimado|clp }}</td>
+        <td class="num">{{ i.monto_estimado|clp }}{% if gp.tipo == 'variable_recurrente' and i.estado == 'pendiente' %}<br><small class="sub">promedio</small>{% endif %}</td>
         <td class="num">{% if i.monto_real is not none %}{{ i.monto_real|clp }}
           {% if i.diferencia %}<br><small class="{{ 'neg' if i.diferencia > 0 else 'pos' }}">{{ '+' if i.diferencia > 0 }}{{ i.diferencia|clp }} vs. estimado</small>{% endif %}
           {% else %}—{% endif %}</td>
@@ -57,24 +58,27 @@
 </section>
 
 <section class="panel">
-  <h2>Lista de gastos fijos</h2>
-  <p class="ayuda">Cada gasto fijo se genera como «pendiente» al iniciar el mes. Al pagarlo, registras el monto real.</p>
+  <h2>Lista de gastos programados</h2>
+  <p class="ayuda">Cada gasto se genera como «pendiente» al iniciar el mes. Un <strong>fijo</strong> trae siempre el mismo monto; un
+    <strong>variable recurrente</strong> (luz, agua, gas) trae el promedio de tus últimos meses pagados. Al pagarlo, registras el monto real.</p>
   {% if gastos %}
   <div class="tabla-scroll">
   <table class="tabla">
-    <thead><tr><th>Nombre</th><th>Categoría</th><th class="num">Monto</th><th>Día</th><th>Se paga desde</th><th></th></tr></thead>
+    <thead><tr><th>Nombre</th><th>Tipo</th><th>Categoría</th><th class="num">Monto</th><th>Día</th><th>Se paga desde</th><th></th></tr></thead>
     <tbody>
     {% for g in gastos %}
       <tr class="{{ 'inactivo' if not g.activo }}">
         <td>{{ g.nombre }}{% if not g.activo %} <span class="etiqueta-estado">inactivo</span>{% endif %}</td>
+        <td>{{ 'Variable' if g.tipo == 'variable_recurrente' else 'Fijo' }}</td>
         <td>{% if g.categoria %}{{ g.categoria.icono }} {{ g.categoria.nombre }}{% endif %}</td>
-        <td class="num">{{ g.monto|clp }}{% if g.credito and g.credito.moneda == 'UF' %}<br><small class="sub">{{ g.credito.cuota|uf_texto }} UF</small>{% endif %}</td>
+        <td class="num">{{ g.monto|clp }}{% if g.tipo == 'variable_recurrente' %}<br><small class="sub">estimado inicial</small>{% endif %}{% if g.credito and g.credito.moneda == 'UF' %}<br><small class="sub">{{ g.credito.cuota|uf_texto }} UF</small>{% endif %}</td>
         <td>{{ g.dia_vencimiento }}</td>
         <td>{{ g.cuenta.nombre if g.cuenta else '—' }}</td>
         <td class="acciones-fila">
           {% if g.credito %}
             {{ enlace_icono(url_for('configuracion.seccion', clave='creditos', editar=g.credito.id), 'ir', 'Ver el crédito') }}
           {% else %}
+            {% if g.tipo == 'variable_recurrente' %}{{ enlace_icono(url_for('programados.historial', id=g.id), 'historial', 'Ver historial') }}{% endif %}
             {{ enlace_icono(url_for('programados.editar', id=g.id), 'editar', 'Editar') }}
             {% if g.activo %}
               {{ boton_icono_post(url_for('programados.eliminar', id=g.id), 'eliminar', 'Eliminar', 'peligro', '¿Eliminar este gasto fijo? Si ya tiene pagos, se desactiva y conserva su historial.') }}
@@ -90,12 +94,14 @@
   </div>
   {% endif %}
 
-  <h3>Agregar gasto fijo</h3>
+  <h3>Agregar gasto programado</h3>
   <form method="post" action="{{ url_for('programados.nuevo') }}" class="formulario rejilla-form">
     <label class="campo"><span class="etiqueta">Nombre *</span><input type="text" name="nombre" maxlength="80" required placeholder="Ej: Internet"></label>
+    <label class="campo"><span class="etiqueta">Tipo *</span>
+      <select name="tipo"><option value="fijo">Fijo (mismo monto cada mes)</option><option value="variable_recurrente">Variable recurrente (luz, agua, gas)</option></select></label>
     <label class="campo"><span class="etiqueta">Categoría *</span>
       <select name="categoria_id" required>{% for c in categorias %}<option value="{{ c.id }}">{{ c.icono }} {{ c.nombre }}</option>{% endfor %}</select></label>
-    <label class="campo"><span class="etiqueta">Monto mensual *</span><input type="text" inputmode="numeric" data-miles name="monto" placeholder="$0" required></label>
+    <label class="campo"><span class="etiqueta">Monto mensual (o estimado inicial) *</span><input type="text" inputmode="numeric" data-miles name="monto" placeholder="$0" required></label>
     <label class="campo"><span class="etiqueta">Día de vencimiento *</span><input type="number" name="dia_vencimiento" min="1" max="31" required></label>
     <label class="campo"><span class="etiqueta">Se paga desde</span>
       <select name="cuenta_id"><option value="">— elegir al pagar —</option>

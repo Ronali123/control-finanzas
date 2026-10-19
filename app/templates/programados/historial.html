@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block titulo %}Historial · {{ gasto.nombre }}{% endblock %}
+
+{% block contenido %}
+<div class="encabezado-pagina con-acciones">
+  <h1>{{ gasto.nombre }}</h1>
+  <a class="btn secundario" href="{{ url_for('programados.lista') }}">Volver</a>
+</div>
+
+<section class="panel">
+  <h2>Estimación del próximo mes</h2>
+  <p class="resumen-filtro">
+    <span>Estimado: <strong>{{ estimado_proximo|clp }}</strong></span>
+    {% if promedio_total is not none %}<span>Promedio de todo el historial: <strong>{{ promedio_total|clp }}</strong></span>{% endif %}
+  </p>
+  <p class="ayuda">
+    {% if pagadas %}Se calcula con el promedio de los últimos {{ ventana }} meses pagados (cámbialo en
+      <a href="{{ url_for('configuracion.seccion', clave='parametros') }}">Configuración → Parámetros</a>).
+    {% else %}Aún no hay meses pagados: se usa el monto estimado inicial ({{ gasto.monto|clp }}).{% endif %}
+  </p>
+</section>
+
+<section class="panel">
+  <h2>Historial de pagos</h2>
+  {% if pagadas %}
+  <div class="tabla-scroll">
+  <table class="tabla">
+    <thead><tr><th>Mes</th><th class="num">Estimado</th><th class="num">Pagado</th><th>Diferencia</th><th></th></tr></thead>
+    <tbody>
+    {% for i in pagadas %}
+      <tr>
+        <td>{{ i.mes|mes_nombre }}</td>
+        <td class="num">{{ i.monto_estimado|clp }}</td>
+        <td class="num">{{ i.monto_real|clp }}</td>
+        <td>{% if i.diferencia %}<span class="{{ 'neg' if i.diferencia > 0 else 'pos' }}">{{ '+' if i.diferencia > 0 }}{{ i.diferencia|clp }}</span>{% else %}—{% endif %}</td>
+        <td class="barra-celda"><span class="barra-proy" aria-hidden="true"><i style="width: {{ (i.monto_real * 100 // maximo) if maximo else 0 }}%"></i></span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+    <p class="vacio">Todavía no pagas ningún mes de este gasto.</p>
+  {% endif %}
+</section>
+{% endblock %}

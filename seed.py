@@ -71,6 +71,8 @@ def cargar(hoy: date) -> None:
                                           ("Plan de salud", "Salud", 38_000, 5)]:
         db.session.add(GastoProgramado(nombre=nombre, categoria_id=cats[categoria].id, tipo="fijo", monto=monto,
                                        dia_vencimiento=dia, cuenta_id=principal.id))
+    db.session.add(GastoProgramado(nombre="Luz", categoria_id=cats["Luz"].id, tipo="variable_recurrente", monto=32_000,
+                                   dia_vencimiento=25, cuenta_id=principal.id))  # estimado inicial: luego promedia lo pagado
 
     # créditos ficticios (los reales los ingresas tú en Configuración → Créditos)
     hipotecario = Credito(nombre="Crédito hipotecario", tipo="hipotecario", acreedor="Itaú", moneda="UF",

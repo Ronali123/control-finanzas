@@ -15,6 +15,7 @@ from ..models import (
 from ..reloj import hoy
 from ..services import ajustes, fechas, programados, uf, validacion as v
 from ..services.formato import clp
+from ..services.presupuesto_calculo import VENTANA_POR_DEFECTO, VENTANAS_PROMEDIO
 from ..services.saldos import saldos_de_cuentas
 from ..services.validacion import ErrorValidacion
 
@@ -505,13 +506,16 @@ class Parametros(Seccion):
         return [
             campo("ahorro_mensual", "Ahorro mensual planificado", "monto",
                   ayuda="Se aparta cada mes antes de calcular cuánto puedes gastar."),
+            campo("ventana_promedio", "Meses para estimar luz, agua, gas…", "select", requerido=True,
+                  opciones=[(str(n), f"Promedio de los últimos {n} meses pagados") for n in VENTANAS_PROMEDIO],
+                  ayuda="Con ese promedio se estima cada gasto variable recurrente."),
             campo("valor_uf", "Valor de la UF ($)", "decimal",
                   ayuda=f"Última actualización: {fecha or 'nunca'}. Ej.: 39.123,45"),
         ]
 
     def valores(self, obj):
         valor = ajustes.valor_uf()
-        return {"ahorro_mensual": ajustes.ahorro_mensual(),
+        return {"ahorro_mensual": ajustes.ahorro_mensual(), "ventana_promedio": ajustes.ventana_promedio(),
                 "valor_uf": uf.entero_a_texto(valor, uf.DECIMALES_VALOR_UF) if valor else ""}
 
     def guardar(self, obj, form):
@@ -521,7 +525,10 @@ class Parametros(Seccion):
             valor = uf.texto_a_entero(texto, uf.DECIMALES_VALOR_UF) if texto else 0
         except ValueError as error:
             raise ErrorValidacion(f"Valor de la UF: {error}.")
+        ventana = int(v.una_de(form.get("ventana_promedio") or str(VENTANA_POR_DEFECTO), "Meses para estimar",
+                               [str(n) for n in VENTANAS_PROMEDIO]))
         ajustes.guardar(ajustes.AHORRO_MENSUAL, ahorro)
+        ajustes.guardar(ajustes.VENTANA_PROMEDIO, ventana)
         if valor != ajustes.valor_uf():
             ajustes.guardar(ajustes.VALOR_UF, valor)
             ajustes.guardar(ajustes.VALOR_UF_FECHA, hoy().isoformat())

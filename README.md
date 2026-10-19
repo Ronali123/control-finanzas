@@ -12,8 +12,9 @@ Sin login, sin servicios externos: todo corre en `http://127.0.0.1:5000` y los d
   hipotecario y de consumo (cuota en pesos o en UF), registro rápido y dashboard con disponible real y por día.
 - **Fase 3 (tarjetas de crédito): terminada.** Periodos de facturación que varían, compras al contado y en cuotas, avances,
   estimación del monto facturado, pago sin intereses, estados de cuenta reales, intereses y comisiones, proyección de cuotas.
-- Pendiente: Fase 2 (variables recurrentes con estimación y presupuesto), Fase 4 (metas, reportes y gráficos) y
-  Fase 5 (importación/exportación, respaldos y alertas).
+- **Fase 2 (variables recurrentes y presupuesto): terminada.** Luz, agua y gas con monto estimado por promedio, historial por
+  servicio, presupuesto mensual por categoría con barras de colores, copia del mes anterior y semáforo del mes.
+- Pendiente: Fase 4 (metas, reportes y gráficos) y Fase 5 (importación/exportación, respaldos y alertas).
 
 ## Cómo usarla
 
@@ -39,10 +40,22 @@ python -m venv .venv                      # una sola vez
 | **Movimientos** | Lista filtrable; crear, editar y borrar gastos, ingresos y transferencias. En un gasto eliges **Pagar con: Cuenta o Tarjeta** (contado o en cuotas). |
 | **Gastos programados** | Pendientes y pagados del mes (el ícono ✓ abre un modal para confirmar el pago: monto real, fecha y cuenta; «Deshacer» lo revierte) y la lista de gastos fijos. |
 | **Tarjetas** | Cupo, qué pagar para no tener intereses, periodos de facturación (estimado vs. real), pago de la tarjeta, cuotas de los próximos 12 meses, compras, avances y costos. |
+| **Presupuesto** | Monto por categoría y mes, barras de avance (verde < 70 %, amarillo 70–90 %, rojo > 90 %), «Copiar mes anterior», «Usar sugeridos» y el semáforo del mes. |
 | **Configuración** | Cuentas, categorías, tarjetas (tasas y CAE), créditos, ingresos recurrentes y parámetros. |
 | **+ Gasto** (botón flotante) | Registro rápido: monto, categoría, cuenta o tarjeta (contado o cuotas); la fecha es hoy. |
 
 Las acciones de cada registro (editar, eliminar, pagar, deshacer, reactivar) son **íconos** con su nombre al pasar el cursor y como etiqueta para lectores de pantalla.
+
+## Gastos variables recurrentes y presupuesto
+
+- **Variable recurrente (luz, agua, gas):** se crea en *Gastos programados* eligiendo el tipo «Variable». Cada mes aparece
+  «pendiente» con el **promedio de los últimos 3 meses pagados** (se cambia a 6 o 12 en *Configuración → Parámetros*). Sin meses
+  pagados usa el **estimado inicial** que escribiste. Al pagar ingresas el monto real y se muestra la diferencia; el ícono de
+  barras abre el **historial** del servicio (estimado vs. pagado por mes). El estimado pendiente cuenta como comprometido.
+- **Presupuesto por categoría:** pantalla *Presupuesto*, un monto por categoría y mes (vacío = sin presupuesto). El gasto de
+  cada categoría es el mismo de la torta del dashboard (incluye compras con tarjeta por su categoría), hasta hoy.
+- **Semáforo del mes** (dashboard y Presupuesto): % del presupuesto ya gastado vs. % de días transcurridos; verde si vas por
+  debajo o igual, amarillo hasta +10 puntos, rojo sobre eso. Solo mide las categorías que tienen presupuesto.
 
 ## Tarjetas de crédito: cómo funciona
 
@@ -101,11 +114,13 @@ La idea es poder comprar con la tarjeta, dejar tu plata en cuentas que rinden y 
 - Un **gasto no puede tener fecha futura** (los pagos futuros van en gastos programados).
 - **Comprar con tarjeta baja el disponible al comprar, pero no sube «Gastado»** (opción B, elegida por el usuario): el dinero
   no ha salido, así que se muestra como «por pagar con tarjeta» y pasa a «gastado» cuando pagas la tarjeta.
+- **Variables recurrentes:** el promedio redondea al peso más cercano y solo considera meses pagados anteriores al mes que
+  se estima. El presupuesto es por mes calendario y no se arrastra; «Copiar mes anterior» no pisa los montos ya definidos.
 - Los movimientos de tarjeta **no se editan**: se borran y se vuelven a registrar (así sus cuotas y periodos no se desfasan).
 - El valor de la cuota de una compra se escribe como lo informa el banco; si suma más que el precio, se marca «con interés»
   y la diferencia se reparte en partes iguales entre las cuotas.
 - Modelos agregados a los 10 del `CLAUDE.md`: `Credito`, `IngresoProgramado`, `Configuracion` y el tipo de movimiento `avance`;
-  `Movimiento` tiene además `cuenta_destino_id`, `compra_tarjeta_id` y `estado_cuenta_id`. `EstadoCuentaTarjeta` hace de
+  `PresupuestoMensual` (Fase 2) y el parámetro `ventana_promedio`; `Movimiento` tiene además `cuenta_destino_id`, `compra_tarjeta_id` y `estado_cuenta_id`. `EstadoCuentaTarjeta` hace de
   calendario de periodos: se crea de antemano con sus fechas y se completa con los datos reales.
 - Montos siempre enteros (CLP). La UF se guarda en diezmilésimas y su valor en centésimas de peso; tasas y CAE en centésimas de %.
 - Sin protección CSRF ni login: pensada para uso personal en `localhost`.
@@ -118,9 +133,9 @@ app/
   models.py            modelos SQLAlchemy
   migraciones.py       agrega columnas nuevas a bases antiguas (sin borrar datos)
   reloj.py             fecha de «hoy» (configurable para pruebas)
-  routes/              dashboard, movimientos, programados, tarjetas, configuracion
+  routes/              dashboard, movimientos, programados, tarjetas, presupuesto, configuracion
   services/            cálculos y lógica (sin Flask): disponible, fechas, uf, saldos, programados, consultas,
-                       tarjetas_calculo (puro) y tarjetas (con base de datos)
+                       tarjetas_calculo y presupuesto_calculo (puros), tarjetas y presupuesto (con base de datos)
   templates/  static/  Jinja2, CSS propio, JavaScript vanilla y Chart.js 4.4.4 (copia local)
 tests/                 pytest: cálculo del disponible, tarjetas, programados, cuentas, validaciones, rutas, migración
 seed.py  run.py  requirements.txt

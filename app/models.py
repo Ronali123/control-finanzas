@@ -7,7 +7,7 @@ from .services import fechas
 TIPOS_CUENTA = ("principal", "ahorro", "efectivo")
 TIPOS_CATEGORIA = ("ingreso", "gasto")
 TIPOS_MOVIMIENTO = ("ingreso", "gasto", "transferencia", "pago_tarjeta", "avance")
-TIPOS_GASTO_PROGRAMADO = ("fijo", "variable_recurrente")  # variable_recurrente: Fase 2
+TIPOS_GASTO_PROGRAMADO = ("fijo", "variable_recurrente")
 TIPOS_CREDITO = ("hipotecario", "consumo")
 MONEDAS_CREDITO = ("CLP", "UF")
 
@@ -29,6 +29,18 @@ class Categoria(db.Model):
     icono = db.Column(db.String(8), nullable=False, default="🏷️")
     presupuesto_sugerido = db.Column(db.Integer)
     activa = db.Column(db.Boolean, nullable=False, default=True)
+
+
+class PresupuestoMensual(db.Model):
+    """Monto que quiero gastar en una categoría durante un mes."""
+    __table_args__ = (db.UniqueConstraint("mes", "categoria_id"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    mes = db.Column(db.String(7), nullable=False, index=True)  # 'YYYY-MM'
+    categoria_id = db.Column(db.Integer, db.ForeignKey("categoria.id"), nullable=False)
+    monto = db.Column(db.Integer, nullable=False)
+
+    categoria = db.relationship("Categoria")
 
 
 class Movimiento(db.Model):

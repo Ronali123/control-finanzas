@@ -8,7 +8,7 @@ from ..db import db
 from ..models import (
     Categoria, Credito, GastoProgramado, InstanciaGastoProgramado, IngresoProgramado, Movimiento,
 )
-from . import ajustes, fechas, uf
+from . import ajustes, fechas, presupuesto_calculo, uf
 
 
 class ErrorNegocio(Exception):
@@ -17,8 +17,33 @@ class ErrorNegocio(Exception):
 
 # --- estimaciones -----------------------------------------------------------------------------
 
-def monto_estimado(gp: GastoProgramado, valor_uf_actual: int) -> int:
-    """Fijo: su monto. Cuota de crédito en UF: cuota x valor UF vigente (redondeo half-up)."""
+def estimar_variable(gp: GastoProgramado, mes: str | None = None) -> int:
+    """Variable recurrente: promedio de los últimos N meses PAGADOS anteriores a `mes` (N = parámetro, 3 por defecto).
+    Sin historial usa el monto manual (`gp.monto`)."""
+    consulta = (
+        InstanciaGastoProgramado.query
+        .filter(InstanciaGastoProgramado.gasto_programado_id == gp.id, InstanciaGastoProgramado.estado == "pagado",
+                InstanciaGastoProgramado.monto_real.isnot(None))
+    )
+    if mes:
+        consulta = consulta.filter(InstanciaGastoProgramado.mes < mes)
+    recientes = [i.monto_real for i in consulta.order_by(InstanciaGastoProgramado.mes.desc()).limit(12).all()]
+    promedio = presupuesto_calculo.promedio_estimado(recientes, ajustes.ventana_promedio())
+    return gp.monto if promedio is None else promedio
+
+
+def historial_variable(gp: GastoProgramado) -> list[InstanciaGastoProgramado]:
+    """Instancias pagadas del servicio, de la más reciente a la más antigua."""
+    return (InstanciaGastoProgramado.query
+            .filter_by(gasto_programado_id=gp.id, estado="pagado")
+            .order_by(InstanciaGastoProgramado.mes.desc()).all())
+
+
+def monto_estimado(gp: GastoProgramado, valor_uf_actual: int, mes: str | None = None) -> int:
+    """Fijo: su monto. Variable recurrente: promedio de meses pagados. Cuota de crédito en UF: cuota x valor UF vigente
+    (redondeo half-up)."""
+    if gp.tipo == "variable_recurrente":
+        return estimar_variable(gp, mes)
     credito = gp.credito
     if credito is not None and credito.moneda == "UF":
         return uf.uf_a_clp(credito.cuota, valor_uf_actual)
@@ -40,7 +65,7 @@ def generar_instancias(mes: str) -> int:
     for gp in GastoProgramado.query.filter_by(activo=True).all():
         if not credito_vigente(gp.credito):
             continue
-        estimado = monto_estimado(gp, valor_uf)
+        estimado = monto_estimado(gp, valor_uf, mes)
         inst = InstanciaGastoProgramado.query.filter_by(gasto_programado_id=gp.id, mes=mes).first()
         if inst is None:
             db.session.add(InstanciaGastoProgramado(gasto_programado_id=gp.id, mes=mes, monto_estimado=estimado))

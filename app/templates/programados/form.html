@@ -1,20 +1,26 @@
 {% extends 'base.html' %}
-{% block titulo %}Editar gasto fijo{% endblock %}
+{% block titulo %}Editar gasto programado{% endblock %}
 
 {% block contenido %}
-{% set val = valores if valores else {'nombre': gasto.nombre, 'categoria_id': gasto.categoria_id, 'monto': gasto.monto, 'dia_vencimiento': gasto.dia_vencimiento, 'cuenta_id': gasto.cuenta_id} %}
-<div class="encabezado-pagina"><h1>Editar gasto fijo</h1></div>
+{% set val = valores if valores else {'nombre': gasto.nombre, 'categoria_id': gasto.categoria_id, 'monto': gasto.monto, 'dia_vencimiento': gasto.dia_vencimiento, 'cuenta_id': gasto.cuenta_id, 'tipo': gasto.tipo} %}
+<div class="encabezado-pagina"><h1>Editar gasto programado</h1></div>
 <form method="post" class="panel formulario rejilla-form">
   <label class="campo"><span class="etiqueta">Nombre *</span><input type="text" name="nombre" maxlength="80" value="{{ val.get('nombre', '') }}" required></label>
+  <label class="campo"><span class="etiqueta">Tipo *</span>
+    <select name="tipo">
+      <option value="fijo" {{ 'selected' if val.get('tipo') == 'fijo' }}>Fijo (mismo monto cada mes)</option>
+      <option value="variable_recurrente" {{ 'selected' if val.get('tipo') == 'variable_recurrente' }}>Variable recurrente (luz, agua, gas)</option>
+    </select></label>
   <label class="campo"><span class="etiqueta">Categoría *</span>
     <select name="categoria_id" required>{% for c in categorias %}<option value="{{ c.id }}" {{ 'selected' if val.get('categoria_id')|string == c.id|string }}>{{ c.icono }} {{ c.nombre }}</option>{% endfor %}</select></label>
-  <label class="campo"><span class="etiqueta">Monto mensual *</span>
+  <label class="campo"><span class="etiqueta">Monto mensual (o estimado inicial) *</span>
     <input type="text" inputmode="numeric" data-miles name="monto" value="{{ val.get('monto')|miles if val.get('monto') is integer else val.get('monto', '') }}" required></label>
   <label class="campo"><span class="etiqueta">Día de vencimiento *</span><input type="number" name="dia_vencimiento" min="1" max="31" value="{{ val.get('dia_vencimiento', '') }}" required></label>
   <label class="campo"><span class="etiqueta">Se paga desde</span>
     <select name="cuenta_id"><option value="">— elegir al pagar —</option>
       {% for c in cuentas_activas %}<option value="{{ c.id }}" {{ 'selected' if val.get('cuenta_id')|string == c.id|string }}>{{ c.nombre }}</option>{% endfor %}</select></label>
-  <p class="ayuda ancho">Los pagos ya hechos no cambian; el mes en curso, si está pendiente, toma el nuevo monto.</p>
+  <p class="ayuda ancho">Los pagos ya hechos no cambian. En un fijo, el mes en curso (si está pendiente) toma el nuevo monto. En un variable,
+    el monto es solo el estimado inicial: cuando hay meses pagados se usa su promedio.</p>
   <div class="acciones-form">
     <a class="btn secundario" href="{{ url_for('programados.lista') }}">Cancelar</a>
     <button class="btn primario">Guardar</button>
