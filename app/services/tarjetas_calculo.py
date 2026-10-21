@@ -61,7 +61,13 @@ def sumar_meses(f: date, n: int) -> date:
 
 
 def desplazar_periodo(base: Periodo, n: int) -> Periodo:
-    """Estima el periodo que está n meses después de `base` (n negativo: antes). Marca estimado=True."""
+    """Estima el periodo que está n meses después de `base` (n negativo: antes). Marca estimado=True.
+
+    El inmediatamente anterior (n = -1) queda contiguo: cierra el día antes de que empiece `base`, aunque `base` no
+    tenga el largo habitual (los periodos reales varían)."""
+    if n == -1:
+        return Periodo(desde=sumar_meses(base.desde, -1), hasta=base.desde - timedelta(days=1),
+                       pagar_hasta=sumar_meses(base.pagar_hasta, -1), estimado=True)
     hasta = sumar_meses(base.hasta, n)
     desde = sumar_meses(base.hasta, n - 1) + timedelta(days=1)
     return Periodo(desde=desde, hasta=hasta, pagar_hasta=sumar_meses(base.pagar_hasta, n), estimado=True)
@@ -219,3 +225,20 @@ def aplicar_pagos(cargos: list[Hecho], pagos: list[Hecho], mes_objetivo: str) ->
     del_mes = [c for c in pendientes if _mes_de(c[0]) == mes_objetivo]
     cargos_mes = sum(m for f, o, m in cargos if _mes_de(f) == mes_objetivo)
     return AplicacionPagos(cargos_mes, pagado_mes, liberado, exceso, sum(c[2] for c in del_mes))
+
+
+def pendiente_hasta(cargos: list[Hecho], pagos: list[Hecho], corte: date) -> int:
+    """Lo que sigue sin pagar de los cargos con fecha hasta `corte` (inclusive), después de aplicar todos los pagos
+    con la misma regla que `aplicar_pagos`: cada pago cubre cargos ya existentes, lo más antiguo primero."""
+    pendientes = [[f, o, m] for f, o, m in sorted(cargos)]
+    for fecha, orden, monto in sorted(pagos):
+        resto = monto
+        for c in pendientes:
+            if resto == 0:
+                break
+            if c[2] == 0 or (c[0], c[1]) > (fecha, orden):
+                continue
+            usado = min(resto, c[2])
+            c[2] -= usado
+            resto -= usado
+    return sum(c[2] for c in pendientes if c[0] <= corte)

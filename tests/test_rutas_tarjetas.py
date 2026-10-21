@@ -274,3 +274,44 @@ def test_con_deuda_inicial_el_aviso_dice_que_pagar_la_compra_no_cambia_el_dispon
     client.post("/movimientos/nuevo", data=gasto(base, tarjeta, fecha="2026-10-17", monto="50.000"))
     html = _pagar(client, base, tarjeta, "50.000")
     assert "$50.000 pasaron de «por pagar con tarjeta» a gastado" in html and "sí baja" not in html
+
+
+def test_regularizar_cuotas_pagadas_antes_no_toca_cuentas_ni_disponible(client, base):
+    from datetime import date
+    from app.models import CompraTarjeta, EstadoCuentaTarjeta, Movimiento, TarjetaCredito
+    from app.services import saldos, tarjetas
+    t = TarjetaCredito(nombre="Visa", cupo_total=1_000_000)
+    db.session.add(t)
+    db.session.flush()
+    db.session.add(EstadoCuentaTarjeta(tarjeta_id=t.id, fecha_inicio=date(2026, 9, 24), fecha_cierre=date(2026, 10, 27),
+                                       fecha_vencimiento=date(2026, 11, 11)))
+    db.session.commit()
+    cat = base["supermercado"]
+    tarjetas.registrar_compra(t, date(2026, 6, 1), "Celular", cat, 300_000, 3, 100_000, False)
+    antes_saldos = dict(saldos.saldos_de_cuentas())
+    antes = tarjetas.tarjetas_del_mes("2026-10", date(2026, 10, 17))
+    # las 3 cuotas (se facturan en jun, jul y ago) figuran sin pagar hasta el corte previo al primer periodo real
+    pendiente = tarjetas.pendiente_a_regularizar(t, date(2026, 9, 23), date(2026, 10, 17))
+    assert pendiente == 300_000
+    r = client.post(f"/tarjetas/{t.id}/regularizar", data={"corte": "2026-09-23"})          # solo revisa
+    assert Movimiento.query.filter_by(tipo="pago_tarjeta").count() == 0
+    client.post(f"/tarjetas/{t.id}/regularizar", data={"corte": "2026-09-23", "confirmar": "1"})
+    pago = Movimiento.query.filter_by(tipo="pago_tarjeta").one()
+    assert (pago.monto, pago.cuenta_id, pago.fecha) == (300_000, None, date(2026, 9, 23))
+    assert saldos.saldos_de_cuentas() == antes_saldos
+    assert tarjetas.tarjetas_del_mes("2026-10", date(2026, 10, 17)) == antes
+    assert tarjetas.pendiente_a_regularizar(t, date(2026, 9, 23), date(2026, 10, 17)) == 0
+    assert tarjetas.resumen_tarjeta(t, date(2026, 10, 17)).por_pagar_cerrados == 0   # los estados cerrados ya no figuran por pagar
+    assert client.get("/tarjetas/").status_code == 200
+    # una segunda vez no crea otro pago
+    client.post(f"/tarjetas/{t.id}/regularizar", data={"corte": "2026-09-23", "confirmar": "1"})
+    assert Movimiento.query.filter_by(tipo="pago_tarjeta").count() == 1
+
+
+def test_regularizar_rechaza_fecha_de_hoy_o_futura(client, base):
+    from app.models import Movimiento, TarjetaCredito
+    t = TarjetaCredito(nombre="Visa", cupo_total=1)
+    db.session.add(t)
+    db.session.commit()
+    client.post(f"/tarjetas/{t.id}/regularizar", data={"corte": "2026-10-17", "confirmar": "1"})
+    assert Movimiento.query.count() == 0

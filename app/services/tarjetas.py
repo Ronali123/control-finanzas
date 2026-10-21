@@ -302,6 +302,10 @@ def resumen_tarjeta(tarjeta: TarjetaCredito, hoy: date) -> ResumenTarjeta:
         for c in cargos:
             destino[c.periodo.hasta] = destino.get(c.periodo.hasta, 0) + c.monto
 
+    # pagos de regularización (sin cuenta): lo pagado antes de usar la app; cubren los periodos ya cerrados, del más antiguo al más nuevo
+    regularizado = db.session.query(func.sum(Movimiento.monto)).filter(
+        Movimiento.tarjeta_id == tarjeta.id, Movimiento.tipo == "pago_tarjeta", Movimiento.cuenta_id.is_(None)).scalar() or 0
+
     filas, anterior = [], None
     for p in periodos:
         estado = estados.get(p.id) if p.id else None
@@ -311,7 +315,13 @@ def resumen_tarjeta(tarjeta: TarjetaCredito, hoy: date) -> ResumenTarjeta:
             previo = calc.saldo_arrastrado(anterior.facturado_usado, anterior.pagado)
         est = calc.estimar_facturado(compras_por_hasta.get(p.hasta, 0), avances_por_hasta.get(p.hasta, 0), previo, tasa)
         clase = "cerrado" if p.hasta < hoy else ("en_curso" if p.desde <= hoy else "proximo")
-        fila = FilaPeriodo(p, clase, estado, est, pagado_en(p.id), calc.dias_para(p.pagar_hasta, hoy))
+        pagado = pagado_en(p.id)
+        if regularizado and p.hasta < hoy:
+            facturado = estado.monto_facturado if (estado is not None and estado.monto_facturado is not None) else est.total
+            cubierto = min(regularizado, max(0, facturado - pagado))
+            pagado += cubierto
+            regularizado -= cubierto
+        fila = FilaPeriodo(p, clase, estado, est, pagado, calc.dias_para(p.pagar_hasta, hoy))
         filas.append(fila)
         anterior = fila
 
@@ -371,6 +381,27 @@ def registrar_pago(tarjeta: TarjetaCredito, cuenta: Cuenta, monto: int, fecha: d
         fila = next((f for f in resumen_tarjeta(tarjeta, hoy).filas if f.periodo.id == estado.id), None)
         pendiente = fila.pendiente if fila else 0
     return ResultadoPago(mov, pendiente, calc.interes_rotativo_aproximado(pendiente, tarjeta.tasa_interes_mensual), pendiente > 0)
+
+
+def pendiente_a_regularizar(tarjeta: TarjetaCredito, corte: date, hoy: date) -> int:
+    """Cuánto de lo facturado hasta `corte` figura sin pagar en la app (por ejemplo, cuotas que pagaste antes de usarla)."""
+    cargos, pagos, _ = cargos_y_pagos(tarjeta, hoy)
+    return calc.pendiente_hasta(cargos, pagos, corte)
+
+
+def regularizar_hasta(tarjeta: TarjetaCredito, corte: date, hoy: date) -> Movimiento | None:
+    """Marca como pagado, SIN tocar ninguna cuenta, todo lo facturado hasta `corte` que ya pagaste antes de usar la app.
+
+    Crea un pago de tarjeta sin cuenta fechado en `corte`: la deuda baja pero ningún saldo cambia (ya era el real) y, como
+    es de un mes anterior, tampoco altera el disponible del mes en curso. Devuelve None si no había nada por regularizar."""
+    monto = pendiente_a_regularizar(tarjeta, corte, hoy)
+    if monto <= 0:
+        return None
+    mov = Movimiento(fecha=corte, monto=monto, tipo="pago_tarjeta", tarjeta_id=tarjeta.id, cuenta_id=None,
+                     descripcion=f"Regularización {tarjeta.nombre}: pagado antes de usar la app (hasta el {corte:%d/%m/%Y})")
+    db.session.add(mov)
+    db.session.commit()
+    return mov
 
 
 # --- aporte al disponible del mes -------------------------------------------------------------

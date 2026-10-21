@@ -184,6 +184,27 @@
     <p class="ayuda ancho">El pago baja el saldo de la cuenta y la deuda de la tarjeta; pasa de «por pagar con tarjeta» a «gastado» sin cambiar tu disponible. Si pagas menos del facturado, te aviso cuánto queda con intereses.</p>
   </form>
 
+  {# --- regularizar lo pagado antes de usar la app --- #}
+  {% set reg = regularizacion[t.id] %}
+  <details {{ 'open' if reg.revisado }}>
+    <summary>Regularizar cuotas que ya pagué antes de usar la app</summary>
+    <form method="post" action="{{ url_for('tarjetas.regularizar', tarjeta_id=t.id) }}" class="rejilla-form">
+      <label class="campo"><span class="etiqueta">Ya pagué todo lo facturado hasta el corte del</span>
+        <input type="date" name="corte" value="{{ reg.corte.isoformat() if reg.corte }}" required></label>
+      {% if reg.revisado and reg.corte %}
+        <p class="ancho">Hasta el {{ reg.corte|fecha_corta }} figuran <strong>{{ reg.monto|clp }}</strong> sin pagar.</p>
+      {% elif reg.corte %}
+        <p class="ancho">Propuesta: el día antes de tu primer periodo cargado. Pulsa «Revisar monto» para ver cuánto figura sin pagar.</p>
+      {% endif %}
+      <div class="acciones-form ancho">
+        <button class="btn secundario chico">Revisar monto</button>
+        {% if reg.revisado and reg.monto %}<button class="btn primario chico" name="confirmar" value="1">Marcar {{ reg.monto|clp }} como pagado</button>{% endif %}
+      </div>
+      <p class="ayuda ancho">Crea un pago sin cuenta: baja la deuda de la tarjeta pero <strong>no cambia ningún saldo</strong> (ya son los reales) ni el disponible de este mes.
+        Úsalo solo para cuotas que ya pagaste; lo pendiente real sigue apareciendo.</p>
+    </form>
+  </details>
+
   {# --- proyección de cuotas --- #}
   <h3>Cuotas de los próximos 12 meses</h3>
   {% if r.proyeccion %}

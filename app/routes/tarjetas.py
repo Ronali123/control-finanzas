@@ -1,4 +1,6 @@
 """Tarjetas de crédito: periodos de facturación, estados de cuenta, pagos, avances y proyección de cuotas."""
+from datetime import timedelta
+
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from ..db import db
@@ -38,8 +40,19 @@ def index():
     cuentas = Cuenta.query.filter_by(activa=True).all()
     saldos = saldos_de_cuentas()
     principal = next((c for c in cuentas if c.tipo == "principal"), None)
+    try:  # corte propuesto para regularizar: el que el usuario está revisando, o el día antes del primer periodo real
+        corte_elegido = v.fecha(request.args.get("corte"), "Corte") if request.args.get("corte") else None
+    except ErrorValidacion:
+        corte_elegido = None
+    regularizacion = {}
+    for r in resumenes:
+        reales = [f.periodo for f in r.filas if f.periodo.id]
+        corte = corte_elegido or (min(p.desde for p in reales) - timedelta(days=1) if reales else None)
+        regularizacion[r.tarjeta.id] = {
+            "corte": corte, "revisado": corte_elegido is not None,
+            "monto": tarjetas.pendiente_a_regularizar(r.tarjeta, corte, fecha_hoy) if corte else 0}
     return render_template(
-        "tarjetas/index.html", resumenes=resumenes, principal=principal,
+        "tarjetas/index.html", resumenes=resumenes, principal=principal, regularizacion=regularizacion,
         saldo_principal=saldos.get(principal.id, 0) if principal else 0,
         cuentas=sorted(cuentas, key=lambda c: (c.tipo != "principal", c.nombre)))
 
@@ -135,6 +148,27 @@ def pagar(tarjeta_id: int):
         if estado is not None and r.es_menos_que_facturado:
             aprox = f" (aproximadamente {clp(r.interes_aprox)} de interés al mes con tu tasa de rotativo)" if r.interes_aprox else ""
             flash(f"Ojo: quedan {clp(r.pendiente)} sin pagar de ese estado. Pasarán al mes siguiente con intereses{aprox}.", "info")
+    except (ErrorValidacion, ErrorNegocio) as error:
+        flash(str(error), "error")
+    return _volver(tarjeta_id)
+
+
+@bp.route("/<int:tarjeta_id>/regularizar", methods=["POST"])
+def regularizar(tarjeta_id: int):
+    """Marca como pagado lo facturado hasta una fecha que ya pagaste antes de usar la app (no toca cuentas)."""
+    tarjeta = db.get_or_404(TarjetaCredito, tarjeta_id)
+    try:
+        corte = v.fecha(request.form.get("corte"), "Fecha de corte")
+        if corte >= hoy():
+            raise ErrorValidacion("Fecha de corte: debe ser anterior a hoy.")
+        if request.form.get("confirmar") != "1":
+            monto = tarjetas.pendiente_a_regularizar(tarjeta, corte, hoy())
+            flash(f"Hasta el {corte:%d/%m/%Y} figuran {clp(monto)} sin pagar. Revisa que sea lo que ya pagaste y confirma." if monto
+                  else f"Hasta el {corte:%d/%m/%Y} no hay nada sin pagar.", "info")
+            return redirect(url_for("tarjetas.index", corte=corte.isoformat()) + f"#tarjeta-{tarjeta.id}")
+        mov = tarjetas.regularizar_hasta(tarjeta, corte, hoy())
+        flash(f"Regularizado: {clp(mov.monto)} marcados como pagados hasta el {corte:%d/%m/%Y}. No cambió ninguna cuenta." if mov
+              else "No había nada por regularizar.", "ok")
     except (ErrorValidacion, ErrorNegocio) as error:
         flash(str(error), "error")
     return _volver(tarjeta_id)

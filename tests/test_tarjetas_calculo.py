@@ -229,3 +229,16 @@ def test_los_hechos_de_meses_posteriores_al_objetivo_no_cuentan():
     a = aplicar([(d(10, 18), 1, 50_000), (d(12, 5), 2, 999_000)], [(d(12, 10), 3, 999_000)])
     assert (a.cargos, a.gastado) == (50_000, 0)
     assert aplicar([], [], "2026-10") == calc.AplicacionPagos(0, 0, 0, 0, 0)
+
+
+def test_periodo_anterior_estimado_cierra_el_dia_antes_del_siguiente_aunque_el_real_sea_largo():
+    largo = Periodo(date(2026, 9, 24), date(2026, 10, 27), date(2026, 11, 11))
+    anterior = calc.desplazar_periodo(largo, -1)
+    assert (anterior.desde, anterior.hasta, anterior.pagar_hasta) == (date(2026, 8, 24), date(2026, 9, 23), date(2026, 10, 11))
+
+
+def test_pendiente_hasta_aplica_pagos_y_solo_suma_lo_anterior_al_corte():
+    cargos = [(date(2026, 6, 1), 1, 100), (date(2026, 7, 1), 2, 200), (date(2026, 10, 1), 3, 500)]
+    assert calc.pendiente_hasta(cargos, [], date(2026, 7, 31)) == 300
+    assert calc.pendiente_hasta(cargos, [(date(2026, 8, 1), 9, 150)], date(2026, 7, 31)) == 150  # cubre 100 y 50
+    assert calc.pendiente_hasta(cargos, [(date(2026, 5, 1), 9, 150)], date(2026, 7, 31)) == 300   # aún no existían

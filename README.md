@@ -70,6 +70,10 @@ La idea es poder comprar con la tarjeta, dejar tu plata en cuentas que rinden y 
   reubican solas.
 - **Una compra cae en el primer periodo cuyo corte es igual o posterior a su fecha.** En cuotas, la cuota 1 va a ese periodo y
   las siguientes a los que vienen.
+- **Cuotas que ya pagaste antes de usar la app:** en *Tarjetas → Regularizar cuotas que ya pagué…* eliges el corte hasta el
+  que ya pagaste (propone el día antes de tu primer periodo cargado), revisas cuánto figura sin pagar y lo confirmas. Crea un
+  pago de tarjeta **sin cuenta**: baja la deuda pero no cambia ningún saldo ni el disponible del mes. El periodo estimado
+  inmediatamente anterior a uno real cierra el día antes de que este empiece (los periodos reales varían de largo).
 - **Monto facturado estimado** = compras al contado y cuotas del periodo + cuotas de avances + saldo sin pagar del estado
   anterior (solo si ya venció su plazo) + interés rotativo aproximado (saldo × tasa mensual). No replica el cálculo del banco:
   cuando ingresas el estado real, la app muestra la **diferencia** contra su estimación.
