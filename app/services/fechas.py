@@ -1,6 +1,6 @@
 """Utilidades de fechas. Funciones puras, sin dependencias de Flask ni de la base."""
 import calendar
-from datetime import date
+from datetime import date, timedelta
 
 
 def ultimo_dia_mes(año: int, mes: int) -> int:
@@ -37,8 +37,17 @@ def rango_mes(clave: str) -> tuple[date, date]:
     return date(año, mes, 1), date(año, mes, ultimo_dia_mes(año, mes))
 
 
-def proximo_ingreso(hoy: date, dias_ingreso: list[int]) -> date:
-    """Próxima fecha de ingreso ESTRICTAMENTE posterior a hoy.
+def ultimo_dia_habil(año: int, mes: int) -> date:
+    """Último día del mes que no es sábado ni domingo (los feriados no se consideran)."""
+    f = date(año, mes, ultimo_dia_mes(año, mes))
+    while f.weekday() >= 5:
+        f -= timedelta(days=1)
+    return f
+
+
+def proximo_ingreso(hoy: date, dias_ingreso: list) -> date:
+    """Próxima fecha de ingreso ESTRICTAMENTE posterior a hoy. Cada ingreso es un día del mes (int) o una
+    función (año, mes) -> fecha, p. ej. el último día hábil.
 
     Si hoy es el día de ingreso, ese ingreso ya cuenta como recibido/esperado de este mes y el
     próximo es el del mes siguiente. Sin ingresos configurados, se asume el primer día del mes siguiente.
@@ -48,6 +57,7 @@ def proximo_ingreso(hoy: date, dias_ingreso: list[int]) -> date:
         return date(año_sig, mes_sig, 1)
     candidatos = []
     for dia in dias_ingreso:
-        este_mes = fecha_en_mes(hoy.year, hoy.month, dia)
-        candidatos.append(este_mes if este_mes > hoy else fecha_en_mes(año_sig, mes_sig, dia))
+        en_mes = dia if callable(dia) else (lambda a, m, d=dia: fecha_en_mes(a, m, d))
+        este_mes = en_mes(hoy.year, hoy.month)
+        candidatos.append(este_mes if este_mes > hoy else en_mes(año_sig, mes_sig))
     return min(candidatos)

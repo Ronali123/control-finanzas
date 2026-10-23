@@ -15,6 +15,9 @@ COLUMNAS_NUEVAS = {
         "cae_avance": "INTEGER",
         "cupo_utilizado_inicial": "INTEGER NOT NULL DEFAULT 0",
     },
+    "ingreso_programado": {
+        "ultimo_dia_habil": "BOOLEAN NOT NULL DEFAULT 0",
+    },
     "movimiento": {
         "compra_tarjeta_id": "INTEGER REFERENCES compra_tarjeta (id)",
         "estado_cuenta_id": "INTEGER REFERENCES estado_cuenta_tarjeta (id)",

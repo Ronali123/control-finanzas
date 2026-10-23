@@ -192,13 +192,22 @@ class IngresoProgramado(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     nombre = db.Column(db.String(80), nullable=False)
     monto = db.Column(db.Integer, nullable=False)
-    dia = db.Column(db.Integer, nullable=False)
+    dia = db.Column(db.Integer, nullable=False)  # con `ultimo_dia_habil` no se usa (queda en 31)
+    ultimo_dia_habil = db.Column(db.Boolean, nullable=False, default=False)
     cuenta_id = db.Column(db.Integer, db.ForeignKey("cuenta.id"))
     categoria_id = db.Column(db.Integer, db.ForeignKey("categoria.id"))
     activo = db.Column(db.Boolean, nullable=False, default=True)
 
     cuenta = db.relationship("Cuenta")
     categoria = db.relationship("Categoria")
+
+    def fecha_en(self, año: int, mes: int) -> date:
+        """Fecha en que llega este ingreso en el mes dado."""
+        return fechas.ultimo_dia_habil(año, mes) if self.ultimo_dia_habil else fechas.fecha_en_mes(año, mes, self.dia)
+
+    @property
+    def cuando(self) -> str:
+        return "último día hábil" if self.ultimo_dia_habil else f"día {self.dia}"
 
 
 class Credito(db.Model):

@@ -437,22 +437,24 @@ class Creditos(Seccion):
 class Ingresos(Seccion):
     clave, titulo = "ingresos", "Ingresos recurrentes"
     ayuda = ("Tu sueldo u otros ingresos que se repiten. Cuentan como «esperados» del mes hasta que los marques como "
-             "recibidos (desde el Dashboard). El día define cuántos días faltan para tu próximo ingreso; si el mes es más "
-             "corto se usa su último día.")
+             "recibidos (desde el Dashboard). El día (o el último día hábil) define cuántos días faltan para tu próximo ingreso. "
+             "Si el monto varía, escribe uno aproximado: al marcarlo como recibido pones el real.")
     columnas = ["Ingreso", "Monto", "Día", "Llega a", "Estado"]
     modelo = IngresoProgramado
 
     def filas(self):
-        return [_fila(i.id, [i.nombre, clp(i.monto), f"día {i.dia}", i.cuenta.nombre if i.cuenta else "—",
+        return [_fila(i.id, [i.nombre, clp(i.monto), i.cuando, i.cuenta.nombre if i.cuenta else "—",
                              "Activo" if i.activo else "Archivado"], i.activo)
-                for i in sorted(IngresoProgramado.query.all(), key=lambda i: (not i.activo, i.dia))]
+                for i in sorted(IngresoProgramado.query.all(), key=lambda i: (not i.activo, i.ultimo_dia_habil, i.dia))]
 
     def campos(self, obj=None):
         categorias = Categoria.query.filter_by(tipo="ingreso", activa=True).order_by(Categoria.nombre).all()
         return [
             campo("nombre", "Nombre", requerido=True),
             campo("monto", "Monto mensual aproximado", "monto", requerido=True),
-            campo("dia", "Día del mes en que llega", "dia", requerido=True),
+            campo("ultimo_dia_habil", "Llega el último día hábil del mes", "check",
+                  ayuda="Lunes a viernes; los feriados no se consideran. Si lo marcas, no necesitas el día."),
+            campo("dia", "Día del mes en que llega", "dia", ayuda="Solo si no es el último día hábil."),
             campo("cuenta_id", "Cuenta destino", "select", _opciones_cuentas(), True),
             campo("categoria_id", "Categoría", "select", [(str(c.id), f"{c.icono} {c.nombre}") for c in categorias], True),
         ]
@@ -461,7 +463,8 @@ class Ingresos(Seccion):
         if obj is None:
             principal = Cuenta.query.filter_by(tipo="principal", activa=True).first()
             return {"cuenta_id": str(principal.id) if principal else ""}
-        return {"nombre": obj.nombre, "monto": obj.monto, "dia": obj.dia, "cuenta_id": str(obj.cuenta_id or ""),
+        return {"nombre": obj.nombre, "monto": obj.monto, "dia": "" if obj.ultimo_dia_habil else obj.dia,
+                "ultimo_dia_habil": obj.ultimo_dia_habil, "cuenta_id": str(obj.cuenta_id or ""),
                 "categoria_id": str(obj.categoria_id or "")}
 
     def guardar(self, obj, form):
@@ -471,8 +474,9 @@ class Ingresos(Seccion):
         categoria = db.session.get(Categoria, int(form["categoria_id"])) if (form.get("categoria_id") or "").isdigit() else None
         if categoria is None or categoria.tipo != "ingreso":
             raise ErrorValidacion("Categoría: elige una categoría de ingreso.")
+        habil = form.get("ultimo_dia_habil") == "1"
         datos = {"nombre": v.requerido(form.get("nombre"), "Nombre", 80), "monto": v.monto(form.get("monto"), "Monto"),
-                 "dia": v.dia_del_mes(form.get("dia"), "Día"), "cuenta_id": cuenta.id, "categoria_id": categoria.id}
+                 "ultimo_dia_habil": habil, "dia": 31 if habil else v.dia_del_mes(form.get("dia"), "Día"), "cuenta_id": cuenta.id, "categoria_id": categoria.id}
         nuevo = obj is None
         if nuevo:
             obj = IngresoProgramado()

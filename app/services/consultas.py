@@ -46,14 +46,14 @@ def resumen_mes(hoy: date) -> dict:
     entrada = EntradaDisponible(
         ingresos_recibidos=recibidos, ingresos_esperados=esperados, gastado_hasta_hoy=gastado,
         comprometido_pendiente=comprometido, ahorro_planificado=ajustes.ahorro_mensual(),
-        hoy=hoy, proximo_ingreso=fechas.proximo_ingreso(hoy, [ip.dia for ip in activos]),
+        hoy=hoy, proximo_ingreso=fechas.proximo_ingreso(hoy, [ip.fecha_en for ip in activos]),
     )
     resultado = calcular_disponible(entrada)
     return {
         "mes": mes, "entrada": entrada, "resultado": resultado, "tarjetas": tarjetas_mes,
         "ingresos_por_recibir": pendientes_de_recibir,
         "fecha_ingreso_esperado": {
-            ip.id: fechas.fecha_en_mes(hoy.year, hoy.month, ip.dia) for ip in pendientes_de_recibir},
+            ip.id: ip.fecha_en(hoy.year, hoy.month) for ip in pendientes_de_recibir},
     }
 
 

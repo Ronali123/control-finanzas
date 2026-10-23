@@ -53,6 +53,8 @@
       <input type="number" min="1" max="31" name="{{ c.nombre }}" value="{{ val }}" {{ 'required' if c.requerido }}>
     {% elif c.tipo == 'numero' %}
       <input type="number" min="0" name="{{ c.nombre }}" value="{{ val }}" {{ 'required' if c.requerido }}>
+    {% elif c.tipo == 'check' %}
+      <input type="checkbox" name="{{ c.nombre }}" value="1" {{ 'checked' if val }}>
     {% elif c.tipo == 'color' %}
       <input type="color" name="{{ c.nombre }}" value="{{ val or '#64748b' }}">
     {% elif c.tipo == 'date' %}

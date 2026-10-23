@@ -131,3 +131,29 @@ def test_cambiar_la_uf_actualiza_el_estimado_pendiente(base):
     db.session.commit()
     resumen()
     assert consultas.resumen_mes(HOY)["entrada"].comprometido_pendiente == 400_000
+
+
+def test_ultimo_dia_habil_salta_fines_de_semana():
+    from app.services import fechas
+    assert fechas.ultimo_dia_habil(2026, 10) == date(2026, 10, 30)   # 31 es sábado
+    assert fechas.ultimo_dia_habil(2026, 11) == date(2026, 11, 30)   # lunes
+    assert fechas.ultimo_dia_habil(2026, 5) == date(2026, 5, 29)     # 31 es domingo
+
+
+def test_proximo_ingreso_con_ultimo_dia_habil():
+    from app.services import fechas
+    habil = lambda a, m: fechas.ultimo_dia_habil(a, m)
+    assert fechas.proximo_ingreso(date(2026, 10, 17), [habil]) == date(2026, 10, 30)
+    assert fechas.proximo_ingreso(date(2026, 10, 30), [habil]) == date(2026, 11, 30)   # hoy ya es el día
+
+
+def test_ingreso_variable_ultimo_dia_habil_desde_configuracion(client, base):
+    from app.models import IngresoProgramado
+    r = client.post("/configuracion/ingresos/guardar", data={
+        "nombre": "Sueldo Andrea", "monto": "1.600.000", "ultimo_dia_habil": "1", "dia": "",
+        "cuenta_id": base["principal"].id, "categoria_id": base["sueldo_cat"].id}, follow_redirects=True)
+    assert r.status_code == 200
+    ip = IngresoProgramado.query.filter_by(nombre="Sueldo Andrea").one()
+    assert ip.ultimo_dia_habil and ip.cuando == "último día hábil"
+    assert ip.fecha_en(2026, 10) == date(2026, 10, 30)
+    assert client.get("/").status_code == 200

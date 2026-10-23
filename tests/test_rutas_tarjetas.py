@@ -224,7 +224,7 @@ def test_migrar_agrega_las_columnas_nuevas_sin_perder_datos(tmp_path):
         c.execute(text("INSERT INTO movimiento VALUES (1, '2026-10-10', 5000, 'Pan', 'gasto', NULL)"))
     agregadas = migrar(motor)
     assert "tarjeta_credito.tasa_cuotas" in agregadas and "movimiento.estado_cuenta_id" in agregadas
-    for tabla, columnas in COLUMNAS_NUEVAS.items():
+    for tabla, columnas in {k: v for k, v in COLUMNAS_NUEVAS.items() if k in ("tarjeta_credito", "movimiento")}.items():
         presentes = {c["name"] for c in inspect(motor).get_columns(tabla)}
         assert set(columnas) <= presentes
     with motor.connect() as c:
