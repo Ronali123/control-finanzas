@@ -94,21 +94,6 @@ def registrar_compra(tarjeta: TarjetaCredito, fecha: date, descripcion: str, cat
     return ResultadoCompra(compra, cargos[0] if cargos else None, excede)
 
 
-def registrar_avance(tarjeta: TarjetaCredito, fecha: date, monto: int, cuenta_destino: Cuenta,
-                     num_cuotas: int = 1, valor_cuota: int = 0) -> CompraTarjeta:
-    """Avance en efectivo: el dinero entra a `cuenta_destino` (ni gasto ni ingreso) y se paga en cuotas."""
-    valor_cuota = _validar_cuotas(monto, num_cuotas, valor_cuota)
-    avance = CompraTarjeta(tarjeta_id=tarjeta.id, fecha=fecha, descripcion="Avance en efectivo", tipo="avance",
-                           monto_total=monto, num_cuotas=num_cuotas, valor_cuota=valor_cuota,
-                           con_interes=False, cuenta_destino_id=cuenta_destino.id)
-    db.session.add(avance)
-    db.session.flush()
-    db.session.add(Movimiento(fecha=fecha, monto=monto, descripcion=f"Avance {tarjeta.nombre}", tipo="avance",
-                              cuenta_id=cuenta_destino.id, tarjeta_id=tarjeta.id, compra_tarjeta_id=avance.id))
-    db.session.commit()
-    return avance
-
-
 def eliminar_compra(compra: CompraTarjeta) -> None:
     """Borra la compra (o avance) y los movimientos que generó."""
     for mov in Movimiento.query.filter_by(compra_tarjeta_id=compra.id).all():
@@ -120,127 +105,90 @@ def eliminar_compra(compra: CompraTarjeta) -> None:
 # --- resumen de una tarjeta -------------------------------------------------------------------
 
 @dataclass
-class FilaPeriodo:
-    periodo: calc.Periodo
-    clase: str                       # 'cerrado' | 'en_curso' | 'proximo'
-    cargos: int                      # compras y cuotas que se facturan en el periodo
-    pendiente: int                   # parte que aún no pagas
-    dias_para_cierre: int
+class FilaContado:
+    compra: CompraTarjeta
+    pagado: int                      # parte de esta compra cubierta por los pagos del ciclo
 
     @property
-    def pagado(self) -> int:
-        return self.cargos - self.pendiente
+    def pendiente(self) -> int:
+        return self.compra.monto_total - self.pagado
 
 
 @dataclass
 class ResumenTarjeta:
     tarjeta: TarjetaCredito
-    filas: list[FilaPeriodo]
-    por_pagar_cerrados: int           # periodos ya cerrados con saldo sin pagar
-    acumulado_en_curso: int           # lo del periodo en curso que aún no pagas
-    total_para_pagar: int             # cerrados + en curso: pagándolo antes del cierre no se factura nada
-    cierre: date | None               # próximo cierre
-    dias_para_cierre: int | None
     cupo: dict
     sin_cierre: bool                  # la tarjeta no tiene día de cierre
-    proyeccion: list[dict] = field(default_factory=list)
-    compras: list = field(default_factory=list)
-
-    @property
-    def en_curso(self) -> FilaPeriodo | None:
-        return next((f for f in self.filas if f.clase == "en_curso"), None)
+    cierre: date | None = None        # próximo cierre
+    dias_para_cierre: int | None = None
+    desde: date | None = None         # inicio del ciclo actual (día siguiente al último cierre)
+    contado: list[FilaContado] = field(default_factory=list)   # compras al contado del ciclo, de la más antigua a la más nueva
+    total_contado: int = 0
+    pagado: int = 0                   # pagos de la tarjeta hechos en el ciclo
+    por_pagar: int = 0                # lo que falta pagar de lo contado, antes del cierre
 
     @property
     def hay_aviso(self) -> bool:
-        """Hay algo por pagar y el cierre está cerca (o ya hay periodos cerrados con saldo)."""
-        return self.total_para_pagar > 0 and (self.por_pagar_cerrados > 0 or (
-            self.dias_para_cierre is not None and self.dias_para_cierre <= DIAS_AVISO_CIERRE))
+        """Hay contado por pagar y el cierre está cerca."""
+        return self.por_pagar > 0 and self.dias_para_cierre is not None and self.dias_para_cierre <= DIAS_AVISO_CIERRE
 
 
-def resumen_cupo(tarjeta: TarjetaCredito, hoy: date | None = None) -> dict:
-    """Cupo total / utilizado / disponible, estimado por la app."""
+def _cupo_bruto(tarjeta: TarjetaCredito) -> int:
     suma = lambda tipo: db.session.query(func.sum(CompraTarjeta.monto_total)).filter(
         CompraTarjeta.tarjeta_id == tarjeta.id, CompraTarjeta.tipo == tipo).scalar() or 0
     pagos = db.session.query(func.sum(Movimiento.monto)).filter(
         Movimiento.tarjeta_id == tarjeta.id, Movimiento.tipo == "pago_tarjeta").scalar() or 0
-    utilizado = calc.cupo_utilizado_estimado(tarjeta.cupo_utilizado_inicial or 0, suma("compra"), suma("avance"), pagos)
+    return (tarjeta.cupo_utilizado_inicial or 0) + suma("compra") + suma("avance") - pagos
+
+
+def resumen_cupo(tarjeta: TarjetaCredito, hoy: date | None = None) -> dict:
+    """Cupo total / utilizado / disponible. El utilizado parte de lo que tú escribes y se mueve solo con compras y pagos."""
+    utilizado = max(0, _cupo_bruto(tarjeta))
     return {"total": tarjeta.cupo_total, "utilizado_estimado": utilizado, "disponible_estimado": tarjeta.cupo_total - utilizado}
 
 
+def fijar_cupo(tarjeta: TarjetaCredito, cupo_total: int, utilizado: int) -> None:
+    """El cupo utilizado que escribes es el de HOY: se ajusta la deuda inicial para que coincida con lo que ya está registrado."""
+    if cupo_total < 0 or utilizado < 0:
+        raise ErrorNegocio("Los cupos no pueden ser negativos.")
+    tarjeta.cupo_utilizado_inicial = (tarjeta.cupo_utilizado_inicial or 0) + utilizado - _cupo_bruto(tarjeta)
+    tarjeta.cupo_total = cupo_total
+    db.session.commit()
+
+
 def resumen_tarjeta(tarjeta: TarjetaCredito, hoy: date) -> ResumenTarjeta:
-    periodos, con_cargos = cargos_de_tarjeta(tarjeta, hoy - timedelta(days=100), calc.sumar_meses(hoy, 13))
-    cargos, pagos, _ = cargos_y_pagos(tarjeta, hoy)
-    pendiente = calc.pendiente_por_periodo(cargos, pagos)
-    total_por_periodo: dict[date, int] = {}
-    for _, _, monto, hasta in cargos:
-        total_por_periodo[hasta] = total_por_periodo.get(hasta, 0) + monto
-
-    filas = []
-    for p in periodos:
-        clase = "cerrado" if p.hasta < hoy else ("en_curso" if p.desde <= hoy else "proximo")
-        filas.append(FilaPeriodo(p, clase, total_por_periodo.get(p.hasta, 0), pendiente.get(p.hasta, 0),
-                                 calc.dias_para(p.hasta, hoy)))
-    cerrados = [f for f in filas if f.clase == "cerrado" and f.cargos][-3:]
-    en_curso = next((f for f in filas if f.clase == "en_curso"), None)
-    proximo = next((f for f in filas if f.clase == "proximo"), None)
-
-    por_pagar = sum(f.pendiente for f in filas if f.clase == "cerrado")
-    acumulado = en_curso.pendiente if en_curso else 0
-
-    # proyección de cuotas de los próximos 12 meses (solo compras en cuotas y avances)
-    por_mes: dict[str, dict] = {}
-    for compra, lista in con_cargos:
-        for c in lista:
-            if (c.de > 1 or compra.tipo == "avance") and c.periodo.hasta >= hoy:
-                fila = por_mes.setdefault(c.periodo.mes, {"mes": c.periodo.mes, "total": 0, "items": []})
-                fila["total"] += c.monto
-                fila["items"].append((compra.descripcion, c.n, c.de, c.monto))
-    proyeccion = sorted(por_mes.values(), key=lambda f: f["mes"])[:12]
-
-    compras = sorted(tarjeta.compras, key=lambda c: (c.fecha, c.id), reverse=True)[:30]
+    """Ficha de la tarjeta y detalle de lo comprado al CONTADO en el ciclo actual (desde el último cierre): es lo que conviene
+    pagar antes del cierre para que no se facture. Las compras en cuotas no entran aquí."""
+    cupo = resumen_cupo(tarjeta, hoy)
+    if not tarjeta.dia_cierre:
+        return ResumenTarjeta(tarjeta, cupo, sin_cierre=True)
+    ciclo = calc.periodos_por_cierre(tarjeta.dia_cierre, hoy, hoy)[0]
+    compras = (CompraTarjeta.query
+               .filter(CompraTarjeta.tarjeta_id == tarjeta.id, CompraTarjeta.tipo == "compra", CompraTarjeta.num_cuotas == 1,
+                       CompraTarjeta.fecha >= ciclo.desde, CompraTarjeta.fecha <= hoy)
+               .order_by(CompraTarjeta.fecha, CompraTarjeta.id).all())
+    pagado = db.session.query(func.sum(Movimiento.monto)).filter(
+        Movimiento.tarjeta_id == tarjeta.id, Movimiento.tipo == "pago_tarjeta",
+        Movimiento.fecha >= ciclo.desde, Movimiento.fecha <= hoy).scalar() or 0
+    restante, filas = pagado, []
+    for c in compras:                       # los pagos cubren primero lo más antiguo
+        usado = min(restante, c.monto_total)
+        restante -= usado
+        filas.append(FilaContado(c, usado))
+    total = sum(c.monto_total for c in compras)
     return ResumenTarjeta(
-        tarjeta=tarjeta, filas=cerrados + [f for f in (en_curso, proximo) if f], por_pagar_cerrados=por_pagar,
-        acumulado_en_curso=acumulado, total_para_pagar=por_pagar + acumulado,
-        cierre=en_curso.periodo.hasta if en_curso else None,
-        dias_para_cierre=en_curso.dias_para_cierre if en_curso else None,
-        cupo=resumen_cupo(tarjeta, hoy), sin_cierre=not tarjeta.dia_cierre, proyeccion=proyeccion, compras=compras)
+        tarjeta, cupo, sin_cierre=False, cierre=ciclo.hasta, dias_para_cierre=calc.dias_para(ciclo.hasta, hoy),
+        desde=ciclo.desde, contado=filas, total_contado=total, pagado=pagado, por_pagar=max(0, total - pagado))
 
 
 # --- pagos ------------------------------------------------------------------------------------
 
 def registrar_pago(tarjeta: TarjetaCredito, cuenta: Cuenta, monto: int, fecha: date) -> Movimiento:
-    """Pago de la tarjeta desde una cuenta. No es gasto: baja el saldo de la cuenta y la deuda."""
+    """Pago de la tarjeta («Pago tarjeta de crédito») desde una cuenta: baja el saldo de la cuenta y la deuda."""
     if monto <= 0:
         raise ErrorNegocio("El monto debe ser mayor a 0.")
     mov = Movimiento(fecha=fecha, monto=monto, descripcion=f"Pago tarjeta {tarjeta.nombre}", tipo="pago_tarjeta",
                      cuenta_id=cuenta.id, tarjeta_id=tarjeta.id)
-    db.session.add(mov)
-    db.session.commit()
-    return mov
-
-
-def pendiente_a_regularizar(tarjeta: TarjetaCredito, corte: date, hoy: date) -> int:
-    """Cuánto de lo facturado hasta `corte` figura sin pagar en la app (por ejemplo, cuotas que pagaste antes de usarla)."""
-    cargos, pagos, _ = cargos_y_pagos(tarjeta, hoy)
-    return calc.pendiente_hasta([c[:3] for c in cargos], pagos, corte)
-
-
-def cierre_anterior(tarjeta: TarjetaCredito, hoy: date) -> date | None:
-    """Último cierre ya pasado: el corte que se propone al regularizar."""
-    cerrados = [p.hasta for p in periodos_para(tarjeta, hoy - timedelta(days=40), hoy) if p.hasta < hoy]
-    return cerrados[-1] if cerrados else None
-
-
-def regularizar_hasta(tarjeta: TarjetaCredito, corte: date, hoy: date) -> Movimiento | None:
-    """Marca como pagado, SIN tocar ninguna cuenta, todo lo facturado hasta `corte` que ya pagaste antes de usar la app.
-
-    Crea un pago de tarjeta sin cuenta fechado en `corte`: la deuda baja pero ningún saldo cambia (ya era el real) y, como
-    es de un mes anterior, tampoco altera el disponible del mes en curso. Devuelve None si no había nada por regularizar."""
-    monto = pendiente_a_regularizar(tarjeta, corte, hoy)
-    if monto <= 0:
-        return None
-    mov = Movimiento(fecha=corte, monto=monto, tipo="pago_tarjeta", tarjeta_id=tarjeta.id, cuenta_id=None,
-                     descripcion=f"Regularización {tarjeta.nombre}: pagado antes de usar la app (hasta el {corte:%d/%m/%Y})")
     db.session.add(mov)
     db.session.commit()
     return mov

@@ -168,7 +168,7 @@ def test_agregar_tarjeta_de_credito(client, base):
                                                          "dia_cierre": "20", "dia_vencimiento": "5", "tasa": "2,1"})
     from app.models import TarjetaCredito
     t = TarjetaCredito.query.one()
-    assert (t.cupo_total, t.dia_cierre) == (1_500_000, 20)
+    assert (t.cupo_total, t.dia_cierre) == (0, 20)       # el cupo se define en la pantalla Tarjetas
     client.post(f"/configuracion/tarjetas/{t.id}/eliminar")
     assert TarjetaCredito.query.count() == 0
 

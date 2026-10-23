@@ -32,13 +32,49 @@ def test_la_pantalla_de_tarjetas_responde_con_y_sin_datos(client, base):
     assert client.get("/tarjetas/").status_code == 200
 
 
-def test_la_pantalla_muestra_los_montos_y_las_fechas(client, base, tarjeta):
-    client.post("/movimientos/nuevo", data=gasto(base, tarjeta, monto="120.000", forma="cuotas", cuotas="3", valor_cuota="40.000"))
+def test_la_pantalla_es_corta_y_muestra_el_contado_del_ciclo(client, base, tarjeta):
+    client.post("/movimientos/nuevo", data=gasto(base, tarjeta, monto="90.000", fecha="2026-10-10", descripcion="Super"))
+    client.post("/movimientos/nuevo", data=gasto(base, tarjeta, monto="120.000", forma="cuotas", cuotas="3", valor_cuota="40.000",
+                                                 descripcion="TV"))
     html = client.get("/tarjetas/").get_data(as_text=True)
-    assert "Pagar antes del cierre" in html and "Total para no pagar intereses" in html
-    assert "20/10/2026" in html                                    # fecha de cierre
-    assert "Cuotas de los próximos 12 meses" in html
-    assert "Rotativo" not in html and "CAE" not in html and "Pago mínimo" not in html   # sin la parte de intereses
+    assert "Compras al contado desde el" in html and "Super" in html and "Por pagar antes del cierre" in html
+    assert "TV" not in html                                                  # las cuotas no se detallan
+    for texto in ("Cómo usar esta pantalla", "Periodos", "Rotativo", "CAE", "Regularizar", "avance"):
+        assert texto not in html
+
+
+def test_cada_tarjeta_tiene_su_pestana(client, base, tarjeta):
+    otra = TarjetaCredito(nombre="Visa", cupo_total=500_000, dia_cierre=5)
+    db.session.add(otra)
+    db.session.commit()
+    html = client.get("/tarjetas/").get_data(as_text=True)
+    assert "Mastercard" in html and "Visa" in html and "Cierra el día 20" in html
+    assert "Cierra el día 5" in client.get(f"/tarjetas/?t={otra.id}").get_data(as_text=True)
+
+
+def test_editar_el_cupo_desde_la_pagina(client, base, tarjeta):
+    client.post(f"/tarjetas/{tarjeta.id}/cupo", data={"cupo_total": "3.000.000", "cupo_utilizado": "759.209"})
+    cupo = tarjetas.resumen_cupo(tarjeta)
+    assert (cupo["total"], cupo["utilizado_estimado"]) == (3_000_000, 759_209)
+    html = client.get("/tarjetas/").get_data(as_text=True)
+    assert "759.209" in html and "2.240.791" in html                          # utilizado y disponible
+    r = client.post(f"/tarjetas/{tarjeta.id}/cupo", data={"cupo_total": "abc", "cupo_utilizado": "1"}, follow_redirects=True)
+    assert "Cupo total" in r.get_data(as_text=True) and tarjetas.resumen_cupo(tarjeta)["total"] == 3_000_000
+
+
+def test_el_pago_se_registra_como_pago_de_tarjeta_y_baja_lo_por_pagar(client, base, tarjeta):
+    client.post("/movimientos/nuevo", data=gasto(base, tarjeta, monto="90.000", fecha="2026-10-10"))
+    client.post(f"/tarjetas/{tarjeta.id}/pagar", data={"monto": "90.000", "cuenta_id": base["principal"].id, "fecha": "2026-10-17"})
+    assert Movimiento.query.filter_by(tipo="pago_tarjeta").one().etiqueta_tipo == "Pago de tarjeta"
+    assert tarjetas.resumen_tarjeta(tarjeta, date(2026, 10, 17)).por_pagar == 0
+
+
+def test_la_configuracion_pide_solo_nombre_banco_y_dia_de_cierre(client, base):
+    html = client.get("/configuracion/tarjetas").get_data(as_text=True)
+    assert "Día de cierre" in html and "Cupo" not in html and "Rotativo" not in html and "CAE" not in html
+    client.post("/configuracion/tarjetas/guardar", data={"nombre": "Visa", "banco": "BCI", "dia_cierre": "27"})
+    t = TarjetaCredito.query.one()
+    assert (t.dia_cierre, t.cupo_total) == (27, 0)
 
 
 def test_el_dashboard_muestra_el_bloque_de_pagar_antes_del_cierre(client, base, tarjeta):
@@ -120,7 +156,7 @@ def test_borrar_el_movimiento_de_una_compra_borra_la_compra_completa(client, bas
 def test_pagar_la_tarjeta_desde_la_cuenta_principal(client, base, tarjeta):
     r = client.post(f"/tarjetas/{tarjeta.id}/pagar", data={"monto": "200.000", "cuenta_id": base["principal"].id,
                                                           "fecha": "2026-10-04"}, follow_redirects=True)
-    assert "no es un gasto nuevo" in r.get_data(as_text=True)
+    assert "Pago de $200.000 registrado" in r.get_data(as_text=True)
     pago = Movimiento.query.filter_by(tipo="pago_tarjeta").one()
     assert (pago.monto, pago.cuenta_id, pago.estado_cuenta_id) == (200_000, base["principal"].id, None)
 
@@ -138,28 +174,11 @@ def test_pago_de_tarjeta_invalido_no_se_guarda(client, base, tarjeta, datos, men
     assert Movimiento.query.filter_by(tipo="pago_tarjeta").count() == 0
 
 
-def test_registrar_un_avance(client, base, tarjeta):
-    client.post(f"/tarjetas/{tarjeta.id}/avance", data={"monto": "100.000", "cuotas": "2", "valor_cuota": "52.000",
-                                                        "cuenta_id": base["ahorro"].id, "fecha": "2026-10-10"})
-    avance = CompraTarjeta.query.one()
-    assert avance.tipo == "avance" and avance.cuenta_destino_id == base["ahorro"].id
-    assert Movimiento.query.one().tipo == "avance"
-
-
 def test_eliminar_una_compra_desde_tarjetas(client, base, tarjeta):
     client.post("/movimientos/nuevo", data=gasto(base, tarjeta))
     compra = CompraTarjeta.query.one()
     client.post(f"/tarjetas/compra/{compra.id}/eliminar")
     assert CompraTarjeta.query.count() == 0 and Movimiento.query.count() == 0
-
-
-def test_configuracion_pide_solo_cupo_y_dia_de_cierre(client, base):
-    html = client.get("/configuracion/tarjetas").get_data(as_text=True)
-    assert "Día de cierre" in html and "Rotativo" not in html and "CAE" not in html
-    client.post("/configuracion/tarjetas/guardar", data={
-        "nombre": "Visa", "banco": "BCI", "cupo_total": "2.000.000", "cupo_utilizado_inicial": "300.000", "dia_cierre": "27"})
-    t = TarjetaCredito.query.one()
-    assert (t.dia_cierre, t.cupo_total, t.cupo_utilizado_inicial) == (27, 2_000_000, 300_000)
 
 
 def test_la_tarjeta_exige_dia_de_cierre(client, base):
@@ -242,27 +261,3 @@ def test_con_deuda_inicial_el_aviso_dice_que_pagar_la_compra_no_cambia_el_dispon
     assert "$50.000 pasaron de «por pagar con tarjeta» a gastado" in html and "sí baja" not in html
 
 
-def test_regularizar_cuotas_pagadas_antes_no_toca_cuentas_ni_disponible(client, base, tarjeta):
-    from app.services import saldos
-    tarjetas.registrar_compra(tarjeta, date(2026, 6, 1), "Celular", base["supermercado"], 300_000, 3, 100_000)
-    antes_saldos = dict(saldos.saldos_de_cuentas())
-    antes = tarjetas.tarjetas_del_mes("2026-10", date(2026, 10, 17))
-    assert tarjetas.cierre_anterior(tarjeta, date(2026, 10, 17)) == date(2026, 9, 20)       # el corte que se propone
-    # las 3 cuotas se facturan en jun, jul y ago: figuran sin pagar hasta el último cierre
-    assert tarjetas.pendiente_a_regularizar(tarjeta, date(2026, 9, 20), date(2026, 10, 17)) == 300_000
-    client.post(f"/tarjetas/{tarjeta.id}/regularizar", data={"corte": "2026-09-20"})          # solo revisa
-    assert Movimiento.query.filter_by(tipo="pago_tarjeta").count() == 0
-    client.post(f"/tarjetas/{tarjeta.id}/regularizar", data={"corte": "2026-09-20", "confirmar": "1"})
-    pago = Movimiento.query.filter_by(tipo="pago_tarjeta").one()
-    assert (pago.monto, pago.cuenta_id, pago.fecha) == (300_000, None, date(2026, 9, 20))
-    assert saldos.saldos_de_cuentas() == antes_saldos
-    assert tarjetas.tarjetas_del_mes("2026-10", date(2026, 10, 17)) == antes
-    assert tarjetas.resumen_tarjeta(tarjeta, date(2026, 10, 17)).por_pagar_cerrados == 0
-    assert client.get("/tarjetas/").status_code == 200
-    client.post(f"/tarjetas/{tarjeta.id}/regularizar", data={"corte": "2026-09-20", "confirmar": "1"})   # no duplica
-    assert Movimiento.query.filter_by(tipo="pago_tarjeta").count() == 1
-
-
-def test_regularizar_rechaza_fecha_de_hoy_o_futura(client, base, tarjeta):
-    client.post(f"/tarjetas/{tarjeta.id}/regularizar", data={"corte": "2026-10-17", "confirmar": "1"})
-    assert Movimiento.query.count() == 0

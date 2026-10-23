@@ -120,17 +120,6 @@ def test_monto_de_pago_invalido(tarjeta, base):
 
 # --- avances ----------------------------------------------------------------------------------
 
-def test_avance_deposita_dinero_sin_ser_ingreso_ni_gasto(tarjeta, base):
-    antes = disponible()
-    saldo_antes = saldos_de_cuentas()[base["ahorro"].id]
-    tarjetas.registrar_avance(tarjeta, date(2026, 10, 10), 100_000, base["ahorro"], 2, 52_000)
-    assert saldos_de_cuentas()[base["ahorro"].id] == saldo_antes + 100_000
-    e = consultas.resumen_mes(HOY)["entrada"]
-    assert e.ingresos_recibidos == 0 and e.gastado_hasta_hoy == 0         # ni ingreso ni gasto
-    assert Movimiento.query.one().tipo == "avance"
-    assert disponible() == antes - 52_000                                 # pero su cuota del mes sí es comprometido
-
-
 def test_cupo_estimado(tarjeta, base):
     tarjeta.cupo_utilizado_inicial = 300_000
     db.session.commit()
@@ -150,16 +139,8 @@ def test_aviso_si_la_compra_supera_el_cupo_disponible(tarjeta, base):
 
 # --- resumen: cuánto pagar antes del cierre ----------------------------------------------------
 
-def test_resumen_dice_cuanto_pagar_y_cuantos_dias_faltan_para_el_cierre(tarjeta, base):
-    comprar(tarjeta, base, 90_000)                                           # periodo en curso (cierra el 20/10)
-    r = resumen(tarjeta)
-    assert (r.cierre, r.dias_para_cierre) == (date(2026, 10, 20), 3)
-    assert (r.por_pagar_cerrados, r.acumulado_en_curso, r.total_para_pagar) == (0, 90_000, 90_000)
-    assert r.hay_aviso is True                                              # faltan 3 días: avisa
-
-
 def test_el_aviso_solo_aparece_cerca_del_cierre(tarjeta, base):
-    comprar(tarjeta, base, 90_000)
+    comprar(tarjeta, base, 90_000, fecha=date(2026, 10, 10))
     assert resumen(tarjeta, date(2026, 10, 10)).hay_aviso is False           # faltan 10 días
     assert resumen(tarjeta, date(2026, 10, 18)).hay_aviso is True
 
@@ -168,33 +149,11 @@ def test_sin_nada_por_pagar_no_hay_aviso(tarjeta, base):
     assert resumen(tarjeta).hay_aviso is False
 
 
-def test_pagar_antes_del_cierre_deja_el_periodo_en_cero(tarjeta, base):
-    comprar(tarjeta, base, 90_000)
-    tarjetas.registrar_pago(tarjeta, base["principal"], 90_000, HOY)
-    r = resumen(tarjeta)
-    assert (r.total_para_pagar, r.hay_aviso) == (0, False)
-    assert r.en_curso.pagado == 90_000
-
-
-def test_un_periodo_cerrado_sin_pagar_se_marca_aparte_y_sigue_avisando(tarjeta, base):
-    comprar(tarjeta, base, 150_000, fecha=date(2026, 9, 10))                 # periodo que cerró el 20/9
-    r = resumen(tarjeta)
-    assert (r.por_pagar_cerrados, r.total_para_pagar, r.hay_aviso) == (150_000, 150_000, True)
-
-
 def test_el_pago_antes_del_cierre_aparece_en_proximos_vencimientos(tarjeta, base):
     comprar(tarjeta, base, 90_000)
     items = [i for i in consultas.proximos_vencimientos(HOY, resumenes_tarjetas=[resumen(tarjeta)]) if "tarjeta" in i["nombre"].lower()]
     assert len(items) == 1
     assert items[0]["monto"] == 90_000 and items[0]["fecha"] == date(2026, 10, 19)   # el día antes del cierre
-
-
-def test_proyeccion_de_cuotas_a_12_meses(tarjeta, base):
-    comprar(tarjeta, base, 120_000, cuotas=3, valor_cuota=40_000, desc="TV")
-    comprar(tarjeta, base, 50_000, desc="Contado")                          # el contado no es una cuota
-    meses = {f["mes"]: f for f in resumen(tarjeta).proyeccion}
-    assert sorted(meses) == ["2026-10", "2026-11", "2026-12"]
-    assert all(f["total"] == 40_000 for f in meses.values())
 
 
 def test_disponible_no_cuenta_dos_veces_una_compra_en_cuotas(tarjeta, base):
@@ -303,3 +262,58 @@ def test_un_pago_hecho_antes_de_la_compra_no_la_cubre(tarjeta, base):
     comprar(tarjeta, base, 50_000, fecha=HOY)
     assert disponible() == antes - 50_000
     assert consultas.resumen_mes(HOY)["tarjetas"].por_pagar == 50_000
+
+
+# --- detalle de lo comprado al contado en el ciclo -------------------------------------------------------
+
+def test_resumen_lista_solo_lo_contado_desde_el_ultimo_cierre(tarjeta, base):
+    comprar(tarjeta, base, 40_000, fecha=date(2026, 9, 20), desc="Antes del ciclo")      # el ciclo parte el 21/09
+    comprar(tarjeta, base, 90_000, fecha=date(2026, 9, 25), desc="Super")
+    comprar(tarjeta, base, 30_000, fecha=date(2026, 10, 10), desc="Farmacia")
+    comprar(tarjeta, base, 120_000, fecha=date(2026, 10, 12), cuotas=3, desc="TV")        # en cuotas: no entra
+    r = resumen(tarjeta)
+    assert (r.cierre, r.dias_para_cierre, r.desde) == (date(2026, 10, 20), 3, date(2026, 9, 21))
+    assert [f.compra.descripcion for f in r.contado] == ["Super", "Farmacia"]
+    assert (r.total_contado, r.pagado, r.por_pagar) == (120_000, 0, 120_000)
+    assert r.hay_aviso is True                                                          # faltan 3 días
+
+
+def test_los_pagos_del_ciclo_cubren_primero_lo_mas_antiguo(tarjeta, base):
+    comprar(tarjeta, base, 90_000, fecha=date(2026, 9, 25), desc="Super")
+    comprar(tarjeta, base, 30_000, fecha=date(2026, 10, 10), desc="Farmacia")
+    tarjetas.registrar_pago(tarjeta, base["principal"], 100_000, HOY)
+    r = resumen(tarjeta)
+    assert [(f.pagado, f.pendiente) for f in r.contado] == [(90_000, 0), (10_000, 20_000)]
+    assert (r.pagado, r.por_pagar) == (100_000, 20_000)
+
+
+def test_pagar_todo_lo_contado_apaga_el_aviso(tarjeta, base):
+    comprar(tarjeta, base, 90_000, fecha=date(2026, 10, 10))
+    tarjetas.registrar_pago(tarjeta, base["principal"], 90_000, HOY)
+    r = resumen(tarjeta)
+    assert (r.por_pagar, r.hay_aviso) == (0, False)
+
+
+def test_un_pago_de_un_ciclo_anterior_no_cuenta_en_este(tarjeta, base):
+    comprar(tarjeta, base, 90_000, fecha=date(2026, 10, 10))
+    tarjetas.registrar_pago(tarjeta, base["principal"], 50_000, date(2026, 9, 5))
+    assert resumen(tarjeta).por_pagar == 90_000
+
+
+def test_pagar_mas_de_lo_contado_no_deja_por_pagar_negativo(tarjeta, base):
+    comprar(tarjeta, base, 10_000, fecha=date(2026, 10, 10))
+    tarjetas.registrar_pago(tarjeta, base["principal"], 50_000, HOY)
+    assert resumen(tarjeta).por_pagar == 0
+
+
+def test_fijar_cupo_deja_el_utilizado_que_escribes_y_luego_se_mueve_solo(tarjeta, base):
+    comprar(tarjeta, base, 100_000)
+    tarjetas.fijar_cupo(tarjeta, 2_000_000, 800_000)
+    cupo = tarjetas.resumen_cupo(tarjeta)
+    assert (cupo["total"], cupo["utilizado_estimado"], cupo["disponible_estimado"]) == (2_000_000, 800_000, 1_200_000)
+    comprar(tarjeta, base, 50_000)
+    assert tarjetas.resumen_cupo(tarjeta)["utilizado_estimado"] == 850_000
+    tarjetas.registrar_pago(tarjeta, base["principal"], 150_000, HOY)
+    assert tarjetas.resumen_cupo(tarjeta)["utilizado_estimado"] == 700_000
+    with pytest.raises(ErrorNegocio):
+        tarjetas.fijar_cupo(tarjeta, -1, 0)

@@ -232,48 +232,42 @@ class Categorias(Seccion):
 
 class Tarjetas(Seccion):
     clave, titulo = "tarjetas", "Tarjetas de crédito"
-    ayuda = ("Cada tarjeta necesita su cupo y su día de cierre: con eso te aviso cuánto pagar antes del cierre para que lo "
-             "comprado no se facture y no pagues intereses.")
-    columnas = ["Tarjeta", "Banco", "Cupo total", "Día de cierre", "Estado"]
+    ayuda = ("Cada tarjeta solo necesita su día de cierre: con él te aviso cuánto pagar antes del cierre. "
+             "El cupo se edita directamente en la pantalla Tarjetas.")
+    columnas = ["Tarjeta", "Banco", "Día de cierre", "Estado"]
     modelo = TarjetaCredito
 
     def filas(self):
         tarjetas = sorted(TarjetaCredito.query.all(), key=lambda t: (not t.activa, t.nombre))
-        return [_fila(t.id, [t.nombre, t.banco or "", clp(t.cupo_total), f"día {t.dia_cierre}" if t.dia_cierre else "—",
+        return [_fila(t.id, [t.nombre, t.banco or "", f"día {t.dia_cierre}" if t.dia_cierre else "—",
                              "Activa" if t.activa else "Archivada"], t.activa) for t in tarjetas]
 
     def campos(self, obj=None):
         return [
             campo("nombre", "Nombre", requerido=True),
             campo("banco", "Banco"),
-            campo("cupo_total", "Cupo total", "monto", requerido=True),
-            campo("cupo_utilizado_inicial", "Cupo utilizado hoy", "monto",
-                  ayuda="La deuda con la que empiezas a usar la app; después se actualiza sola con compras y pagos."),
             campo("dia_cierre", "Día de cierre", "dia", requerido=True,
                   ayuda="El día del mes en que cierra el periodo; si el mes es más corto se usa su último día."),
         ]
 
     def valores(self, obj):
         if obj is None:
-            return {"cupo_utilizado_inicial": "0"}
-        return {"nombre": obj.nombre, "banco": obj.banco or "", "cupo_total": obj.cupo_total,
-                "cupo_utilizado_inicial": obj.cupo_utilizado_inicial or 0, "dia_cierre": obj.dia_cierre or ""}
+            return {}
+        return {"nombre": obj.nombre, "banco": obj.banco or "", "dia_cierre": obj.dia_cierre or ""}
 
     def guardar(self, obj, form):
         datos = {
             "nombre": v.requerido(form.get("nombre"), "Nombre", 80),
             "banco": v.opcional(form.get("banco"), "Banco", 80),
-            "cupo_total": v.monto(form.get("cupo_total"), "Cupo total"),
-            "cupo_utilizado_inicial": v.monto(form.get("cupo_utilizado_inicial") or "0", "Cupo utilizado", minimo=0),
             "dia_cierre": v.dia_del_mes(form.get("dia_cierre"), "Día de cierre"),
         }
         nueva = obj is None
         if nueva:
-            obj = TarjetaCredito()
+            obj = TarjetaCredito(cupo_total=0, cupo_utilizado_inicial=0)
             db.session.add(obj)
         for clave, valor in datos.items():
             setattr(obj, clave, valor)
-        return "Tarjeta creada." if nueva else "Tarjeta actualizada."
+        return "Tarjeta creada: define su cupo en la pantalla Tarjetas." if nueva else "Tarjeta actualizada."
 
     def borrar(self, obj):
         usada = (Movimiento.query.filter_by(tarjeta_id=obj.id).first() or CompraTarjeta.query.filter_by(tarjeta_id=obj.id).first()

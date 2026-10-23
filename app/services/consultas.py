@@ -110,11 +110,11 @@ def proximos_vencimientos(hoy: date, dias: int = 10, resumenes_tarjetas=()) -> l
             items.append({"nombre": gp.nombre, "fecha": venc, "monto": monto_estimado(gp, valor_uf, clave_sig),
                           "vencido": False, "instancia_id": None})
     for r in resumenes_tarjetas:  # tarjetas: pagar antes del cierre (el día anterior) para que lo comprado no se facture
-        if r.total_para_pagar > 0 and r.cierre is not None:
+        if r.por_pagar > 0 and r.cierre is not None:
             limite_pago = r.cierre - timedelta(days=1)
             if limite_pago <= limite:
                 items.append({"nombre": f"Pagar tarjeta {r.tarjeta.nombre} antes del cierre", "fecha": limite_pago,
-                              "monto": r.total_para_pagar, "vencido": limite_pago < hoy or r.por_pagar_cerrados > 0,
+                              "monto": r.por_pagar, "vencido": limite_pago < hoy,
                               "instancia_id": None})
     return sorted(items, key=lambda i: i["fecha"])
 

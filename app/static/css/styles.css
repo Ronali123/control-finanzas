@@ -234,3 +234,7 @@ details.agregar { margin: .6rem 0; }
 /* --- Aviso de pago antes del cierre --- */
 .aviso-cierre { border-left: 6px solid var(--atencion); background: var(--atencion-fondo); padding: .6rem .9rem; border-radius: var(--radio); }
 .aviso-texto { margin: .3rem 0; color: var(--atencion); }
+
+/* --- Tarjetas por pestañas y cupo editable --- */
+.cupo-form { display: flex; gap: 1rem; align-items: end; flex-wrap: wrap; margin: .6rem 0; }
+.cupo-form input { max-width: 11rem; }

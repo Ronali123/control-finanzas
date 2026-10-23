@@ -168,19 +168,3 @@ def test_los_hechos_de_meses_posteriores_al_objetivo_no_cuentan():
     a = aplicar([(d(10, 18), 1, 50_000), (d(12, 5), 2, 999_000)], [(d(12, 10), 3, 999_000)])
     assert (a.cargos, a.gastado) == (50_000, 0)
     assert aplicar([], [], "2026-10") == calc.AplicacionPagos(0, 0, 0, 0, 0)
-
-
-
-def test_pendiente_hasta_aplica_pagos_y_solo_suma_lo_anterior_al_corte():
-    cargos = [(date(2026, 6, 1), 1, 100), (date(2026, 7, 1), 2, 200), (date(2026, 10, 1), 3, 500)]
-    assert calc.pendiente_hasta(cargos, [], date(2026, 7, 31)) == 300
-    assert calc.pendiente_hasta(cargos, [(date(2026, 8, 1), 9, 150)], date(2026, 7, 31)) == 150  # cubre 100 y 50
-    assert calc.pendiente_hasta(cargos, [(date(2026, 5, 1), 9, 150)], date(2026, 7, 31)) == 300   # aún no existían
-
-
-def test_pendiente_por_periodo_reparte_los_pagos_a_lo_mas_antiguo():
-    cierre1, cierre2 = date(2026, 9, 20), date(2026, 10, 20)
-    cargos = [(date(2026, 9, 5), 1, 100, cierre1), (date(2026, 10, 5), 2, 200, cierre2)]
-    assert calc.pendiente_por_periodo(cargos, []) == {cierre1: 100, cierre2: 200}
-    assert calc.pendiente_por_periodo(cargos, [(date(2026, 10, 6), 9, 150)]) == {cierre1: 0, cierre2: 150}
-    assert calc.pendiente_por_periodo(cargos, [(date(2026, 9, 1), 9, 150)]) == {cierre1: 100, cierre2: 200}   # aún no existían

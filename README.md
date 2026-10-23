@@ -10,9 +10,9 @@ Sin login, sin servicios externos: todo corre en `http://127.0.0.1:5000` y los d
 
 - **Fase 1 (MVP): terminada.** Cuentas, categorías, ingresos, gastos, transferencias, gastos fijos programados, créditos
   hipotecario y de consumo (cuota en pesos o en UF), registro rápido y dashboard con disponible real y por día.
-- **Fase 3 (tarjetas de crédito): terminada y luego simplificada.** Compras al contado y en cuotas, avances, aviso de cuánto
-  pagar antes del cierre y proyección de cuotas. Ya **no maneja intereses** (tasas, CAE, rotativo, pago mínimo, estados de
-  cuenta): la tarjeta solo tiene su **día de cierre**.
+- **Fase 3 (tarjetas de crédito): terminada y luego simplificada.** Compras al contado y en cuotas y aviso de cuánto pagar
+  antes del cierre. Ya **no maneja intereses** (tasas, CAE, rotativo, pago mínimo, estados de cuenta): la tarjeta solo tiene su
+  **día de cierre** y su cupo.
 - **Fase 2 (variables recurrentes y presupuesto): terminada.** Luz, agua y gas con monto estimado por promedio, historial por
   servicio, presupuesto mensual por categoría con barras de colores, copia del mes anterior y semáforo del mes.
 - Pendiente: Fase 4 (metas, reportes y gráficos) y Fase 5 (importación/exportación, respaldos y alertas).
@@ -40,9 +40,9 @@ python -m venv .venv                      # una sola vez
 | **Dashboard** | Disponible real y por día, cómo se calcula, ingresos esperados, **pagar la tarjeta antes del cierre**, torta por categoría, próximos vencimientos (incluye pagos de tarjeta), cuentas, deudas y últimos movimientos. |
 | **Movimientos** | Lista filtrable; crear, editar y borrar gastos, ingresos y transferencias. En un gasto eliges **Pagar con: Cuenta o Tarjeta** (contado o en cuotas). |
 | **Gastos programados** | Pendientes y pagados del mes (el ícono ✓ abre un modal para confirmar el pago: monto real, fecha y cuenta; «Deshacer» lo revierte) y la lista de gastos fijos. |
-| **Tarjetas** | Cupo, cuánto pagar antes del cierre (y cuántos días faltan), periodos, pago de la tarjeta, regularizar lo ya pagado, cuotas de los próximos 12 meses, compras y avances. |
+| **Tarjetas** | Una pestaña por tarjeta: próximo cierre, cupo editable, detalle de lo comprado al contado desde el último cierre y botón «Pagar». |
 | **Presupuesto** | Monto por categoría y mes, barras de avance (verde < 70 %, amarillo 70–90 %, rojo > 90 %), «Copiar mes anterior», «Usar sugeridos» y el semáforo del mes. |
-| **Configuración** | Cuentas, categorías, tarjetas (cupo y día de cierre), créditos, ingresos recurrentes y parámetros. |
+| **Configuración** | Cuentas, categorías, tarjetas (nombre, banco y día de cierre), créditos, ingresos recurrentes y parámetros. |
 | **+ Gasto** (botón flotante) | Registro rápido: monto, categoría, cuenta o tarjeta (contado o cuotas); la fecha es hoy. |
 
 Las acciones de cada registro (editar, eliminar, pagar, deshacer, reactivar) son **íconos** con su nombre al pasar el cursor y como etiqueta para lectores de pantalla.
@@ -60,23 +60,20 @@ Las acciones de cada registro (editar, eliminar, pagar, deshacer, reactivar) son
 
 ## Tarjetas de crédito: cómo funciona
 
-La idea es comprar con la tarjeta, dejar tu plata en cuentas que rinden y **pagar antes del cierre** para que lo comprado no se
-facture y no pagues intereses. Por eso la tarjeta solo necesita su **día de cierre** (Configuración → Tarjetas).
+La idea es comprar con la tarjeta y **pagar lo contado antes del cierre**, para que no se facture y no pagues intereses.
 
-- **Aviso de pago:** en el Dashboard y en Tarjetas ves cuánto pagar (lo ya cerrado sin pagar + lo del periodo en curso) y cuántos
-  días faltan para el cierre. El aviso se destaca desde 3 días antes del cierre, o siempre que haya periodos cerrados sin pagar, y
-  el pago aparece en «Próximos vencimientos» con fecha el día anterior al cierre.
-- **Periodos:** salen solos del día de cierre (cada mes cierra ese día, o el último del mes si es más corto) y empiezan el día
-  siguiente al cierre anterior. No hay fechas de estado de cuenta que cargar.
-- **Una compra cae en el primer periodo cuyo cierre es igual o posterior a su fecha.** En cuotas, la cuota 1 va a ese periodo y
-  las siguientes a los que vienen. El valor de la cuota se calcula en partes iguales (puedes corregirlo); no se separan intereses.
-- **Cuotas que ya pagaste antes de usar la app:** en *Tarjetas → Regularizar cuotas que ya pagué…* eliges el cierre hasta el
-  que ya pagaste (propone el último cierre), revisas cuánto figura sin pagar y lo confirmas. Crea un pago de tarjeta **sin cuenta**:
-  baja la deuda pero no cambia ningún saldo ni el disponible del mes.
-- **Cupo:** utilizado = deuda inicial + compras (precio) + avances − pagos; disponible = total − utilizado. Es una estimación:
-  compárala con la de tu banco.
-- **Quitado a propósito:** tasas, CAE, interés rotativo, pago mínimo/facturado/total, estados de cuenta y «Costos financieros».
-  Las columnas antiguas siguen en la base de datos pero no se usan.
+- **Configuración:** cada tarjeta solo necesita nombre, banco y **día de cierre**. El **cupo total y el cupo utilizado** se editan
+  directamente en la pantalla *Tarjetas*: lo que escribes es el cupo de hoy y después se mueve solo (suben con compras y bajan con pagos).
+- **Una pestaña por tarjeta:** arriba su ficha (próximo cierre y días que faltan, cupo) y debajo el **detalle de lo comprado al
+  contado desde el último cierre**, con el total, lo ya pagado y **lo que falta pagar antes del cierre**.
+- **Pagar:** el botón «Pagar» registra un **pago de tarjeta** desde la cuenta que elijas (monto sugerido: lo que falta del contado).
+  Los pagos cubren primero las compras más antiguas del ciclo; pagar de más no deja saldo negativo.
+- **Aviso:** el Dashboard avisa («Paga $X antes del dd/mm») desde 3 días antes del cierre, y el pago aparece en «Próximos
+  vencimientos» con fecha el día anterior al cierre.
+- **Compras en cuotas:** no se detallan en la pestaña (se facturan igual aunque pagues antes), pero **sí cuentan en tu disponible**:
+  la 1.ª cuota al comprar y las siguientes en el mes en que se facturan.
+- **Quitado a propósito:** tasas, CAE, rotativo, pago mínimo, estados de cuenta, periodos a mano, avances, regularización y
+  «Costos financieros». Las columnas antiguas siguen en la base de datos pero no se usan.
 
 ## Reglas de negocio implementadas
 

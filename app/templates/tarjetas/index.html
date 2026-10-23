@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from '_macros.html' import monto, boton_post, boton_icono_post %}
+{% from '_macros.html' import boton_icono_post %}
 {% block titulo %}Tarjetas{% endblock %}
 
 {% block contenido %}
@@ -8,182 +8,97 @@
   <a class="btn secundario" href="{{ url_for('configuracion.seccion', clave='tarjetas') }}">Agregar o editar tarjetas</a>
 </div>
 
-<section class="panel ayuda-caja">
-  <h2>Cómo usar esta pantalla</h2>
-  <ul class="sin-vinetas">
-    <li><strong>La idea:</strong> compras con la tarjeta y <strong>pagas antes del cierre</strong>, así lo comprado no se factura y no pagas intereses. Aquí ves cuánto pagar y cuántos días quedan.</li>
-    <li><strong>Comprar con la tarjeta:</strong> usa «+ Gasto» y elige «Tarjeta» en «Pagar con» (contado o en cuotas). La compra no es dinero que salió: queda «por pagar con tarjeta» y baja tu disponible. Al pagar la tarjeta pasa a «gastado» y el disponible no cambia.</li>
-    <li><strong>Cierre:</strong> cada tarjeta solo necesita su día de cierre (se configura en «Agregar o editar tarjetas»).</li>
-  </ul>
-</section>
+{% if elegida %}
+{% set t = elegida %}
+<nav class="pestanas" aria-label="Tarjetas">
+  {% for x in tarjetas %}<a href="{{ url_for('tarjetas.index', t=x.id) }}" class="{{ 'activo' if x.id == t.id }}">💳 {{ x.nombre }}</a>{% endfor %}
+</nav>
 
-{% for r in resumenes %}
-{% set t = r.tarjeta %}
 <section class="panel tarjeta" id="tarjeta-{{ t.id }}">
-  <div class="cabecera-tarjeta">
-    <h2>💳 {{ t.nombre }}{% if t.banco %} <span class="sub">· {{ t.banco }}</span>{% endif %}</h2>
-    <p class="sub">{% if t.dia_cierre %}Cierra el día {{ t.dia_cierre }} de cada mes{% else %}Sin día de cierre{% endif %}</p>
-  </div>
+  <h2>{{ t.nombre }}{% if t.banco %} <span class="sub">· {{ t.banco }}</span>{% endif %}</h2>
+  {% if r.sin_cierre %}
+    <div class="aviso info">Esta tarjeta no tiene día de cierre. <a href="{{ url_for('configuracion.seccion', clave='tarjetas', editar=t.id) }}">Agrégalo</a>.</div>
+  {% else %}
+    <p class="sub">Cierra el día {{ t.dia_cierre }} · próximo cierre el <strong>{{ r.cierre|fecha_corta }}</strong>
+      ({% if r.dias_para_cierre > 0 %}en {{ r.dias_para_cierre }} día{{ '' if r.dias_para_cierre == 1 else 's' }}{% else %}hoy{% endif %})</p>
+  {% endif %}
 
-  {# --- cupo --- #}
+  {# --- cupo: se edita directamente --- #}
   {% set cupo = r.cupo %}
-  <div class="cupo">
-    <div><span class="sub">Cupo total</span><strong>{{ cupo.total|clp }}</strong></div>
-    <div><span class="sub">Cupo utilizado (estimado)</span><strong>{{ cupo.utilizado_estimado|clp }}</strong></div>
-    <div><span class="sub">Cupo disponible (estimado)</span><strong class="{{ 'neg' if cupo.disponible_estimado < 0 }}">{{ cupo.disponible_estimado|clp }}</strong></div>
-  </div>
+  <form method="post" action="{{ url_for('tarjetas.cupo', tarjeta_id=t.id) }}" class="cupo-form">
+    <label class="campo"><span class="etiqueta">Cupo total</span>
+      <input type="text" inputmode="numeric" data-miles name="cupo_total" value="{{ cupo.total|miles }}" required></label>
+    <label class="campo"><span class="etiqueta">Cupo utilizado</span>
+      <input type="text" inputmode="numeric" data-miles name="cupo_utilizado" value="{{ cupo.utilizado_estimado|miles }}" required></label>
+    <div class="campo"><span class="etiqueta">Cupo disponible</span>
+      <strong class="{{ 'neg' if cupo.disponible_estimado < 0 }}">{{ cupo.disponible_estimado|clp }}</strong></div>
+    <button class="btn secundario chico">Guardar cupo</button>
+  </form>
   {% if cupo.total %}
     {% set uso = [100, [0, (cupo.utilizado_estimado * 100 // cupo.total)]|max]|min %}
     <div class="uso" role="img" aria-label="Cupo usado {{ uso }}%"><i class="{{ 'alto' if uso >= 85 }}" style="width: {{ uso }}%"></i></div>
   {% endif %}
-  <p class="ayuda">El cupo utilizado es una estimación (deuda inicial + compras − pagos). Compáralo con el que informa tu banco.</p>
 
-  {# --- pagar antes del cierre --- #}
+  {% if not r.sin_cierre %}
+  {# --- detalle de lo comprado al contado en el ciclo --- #}
   <div class="plan-pago {{ 'aviso-cierre' if r.hay_aviso }}">
-    <h3>Pagar antes del cierre</h3>
-    {% if r.sin_cierre %}
-      <div class="aviso info">Esta tarjeta no tiene día de cierre. <a href="{{ url_for('configuracion.seccion', clave='tarjetas', editar=t.id) }}">Agrégalo</a> para saber cuándo pagar.</div>
+    <h3>Compras al contado desde el {{ r.desde|fecha_corta }}</h3>
+    {% if r.contado %}
+    <div class="tabla-scroll">
+    <table class="tabla">
+      <thead><tr><th>Fecha</th><th>Detalle</th><th class="num">Monto</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+      {% for f in r.contado %}
+        <tr>
+          <td>{{ f.compra.fecha|dia_mes }}</td>
+          <td>{{ f.compra.categoria.icono ~ ' ' if f.compra.categoria }}{{ f.compra.descripcion }}</td>
+          <td class="num">{{ f.compra.monto_total|clp }}</td>
+          <td>{% if f.pendiente == 0 %}<span class="etiqueta-estado pagado">Pagada</span>
+              {% elif f.pagado %}<span class="etiqueta-estado pendiente">Falta {{ f.pendiente|clp }}</span>
+              {% else %}<span class="etiqueta-estado pendiente">Por pagar</span>{% endif %}</td>
+          <td class="acciones-fila">{{ boton_icono_post(url_for('tarjetas.eliminar_compra', id=f.compra.id), 'eliminar', 'Eliminar compra', 'peligro', '¿Eliminar esta compra?') }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr><td colspan="2"><strong>Total al contado</strong></td><td class="num"><strong>{{ r.total_contado|clp }}</strong></td><td colspan="2"></td></tr>
+        <tr><td colspan="2">Ya pagado</td><td class="num">{{ r.pagado|clp }}</td><td colspan="2"></td></tr>
+        <tr><td colspan="2"><strong>Por pagar antes del cierre</strong></td><td class="num"><strong class="{{ 'neg' if r.por_pagar }}">{{ r.por_pagar|clp }}</strong></td><td colspan="2"></td></tr>
+      </tfoot>
+    </table>
+    </div>
     {% else %}
-      <ul class="lista">
-        {% if r.por_pagar_cerrados %}
-        <li><div class="fila-info"><strong>De periodos ya cerrados</strong><span class="sub">ya se facturó: págalo cuanto antes</span></div>
-          <span class="derecha"><strong class="neg">{{ r.por_pagar_cerrados|clp }}</strong></span></li>
-        {% endif %}
-        <li><div class="fila-info"><strong>Periodo en curso</strong>
-              <span class="sub">cierra el {{ r.cierre|fecha_corta }} ({% if r.dias_para_cierre > 0 %}en {{ r.dias_para_cierre }} día{{ '' if r.dias_para_cierre == 1 else 's' }}{% else %}hoy{% endif %}) · paga antes para que no se facture</span></div>
-          <span class="derecha">{{ r.acumulado_en_curso|clp }}</span></li>
-        <li><div class="fila-info"><strong>Total para no pagar intereses</strong></div>
-          <span class="derecha"><strong>{{ r.total_para_pagar|clp }}</strong></span></li>
-      </ul>
-      {% if principal %}
-        {% set sobra = saldo_principal - r.total_para_pagar %}
-        <p class="pie-panel">Tu cuenta principal ({{ principal.nombre }}) tiene <strong>{{ saldo_principal|clp }}</strong>:
-          {% if sobra >= 0 %}<span class="pos">te sobran {{ sobra|clp }}</span> después de pagarlo todo.
-          {% else %}<span class="neg">te faltan {{ (-sobra)|clp }}</span>.
-            <a href="{{ url_for('movimientos.nuevo', tipo='transferencia', monto=-sobra) }}">Transferir desde un ahorro</a>{% endif %}</p>
-      {% endif %}
+      <p class="vacio">Sin compras al contado en este ciclo. Regístralas con «+ Gasto» → Pagar con «Tarjeta».</p>
+    {% endif %}
+    {% if principal and r.por_pagar %}
+      {% set sobra = saldo_principal - r.por_pagar %}
+      <p class="pie-panel">{{ principal.nombre }} tiene {{ saldo_principal|clp }}:
+        {% if sobra >= 0 %}<span class="pos">te sobran {{ sobra|clp }}</span> después de pagar.
+        {% else %}<span class="neg">te faltan {{ (-sobra)|clp }}</span>. <a href="{{ url_for('movimientos.nuevo', tipo='transferencia', monto=-sobra) }}">Transferir desde un ahorro</a>{% endif %}</p>
     {% endif %}
   </div>
 
-  {# --- periodos --- #}
-  {% if r.filas %}
-  <h3>Periodos</h3>
-  <div class="tabla-scroll">
-  <table class="tabla tabla-periodos">
-    <thead><tr><th>Periodo (desde – cierre)</th><th class="num">Compras y cuotas</th><th class="num">Pagado</th><th class="num">Pendiente</th></tr></thead>
-    <tbody>
-    {% for f in r.filas %}
-      {% set p = f.periodo %}
-      <tr>
-        <td>{{ p.desde|fecha_corta }} – {{ p.hasta|fecha_corta }}<br>
-          <span class="etiqueta-estado {{ f.clase }}">{{ {'cerrado': 'Cerrado', 'en_curso': 'En curso', 'proximo': 'Próximo'}[f.clase] }}</span></td>
-        <td class="num">{{ f.cargos|clp }}</td>
-        <td class="num">{{ f.pagado|clp }}</td>
-        <td class="num {{ 'neg' if f.clase == 'cerrado' and f.pendiente }}">{{ f.pendiente|clp }}</td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
-  {% endif %}
-
-  {# --- pagar la tarjeta --- #}
+  {# --- pagar --- #}
   <h3>Pagar la tarjeta</h3>
   <form method="post" action="{{ url_for('tarjetas.pagar', tarjeta_id=t.id) }}" class="rejilla-form" data-pago
-        data-pendiente="{{ r.total_para_pagar }}" data-total="{{ cupo.utilizado_estimado }}">
+        data-pendiente="{{ r.por_pagar }}" data-total="{{ cupo.utilizado_estimado }}">
     <label class="campo"><span class="etiqueta">Monto *</span><input type="text" inputmode="numeric" data-miles name="monto" data-monto required></label>
     <label class="campo"><span class="etiqueta">Pagar desde *</span>
       <select name="cuenta_id" required>{% for c in cuentas %}<option value="{{ c.id }}" {{ 'selected' if principal and c.id == principal.id }}>{{ c.nombre }}</option>{% endfor %}</select></label>
     <label class="campo"><span class="etiqueta">Fecha</span><input type="date" name="fecha" value="{{ hoy.isoformat() }}" max="{{ hoy.isoformat() }}" required></label>
     <div class="acciones-form ancho">
-      <button type="button" class="btn chico secundario" data-llenar="pendiente">Pagar lo pendiente</button>
-      <button type="button" class="btn chico secundario" data-llenar="total">Pagar todo el cupo utilizado</button>
-      <button class="btn primario">Registrar pago</button>
+      <button type="button" class="btn chico secundario" data-llenar="pendiente">Lo que falta del contado</button>
+      <button type="button" class="btn chico secundario" data-llenar="total">Todo el cupo utilizado</button>
+      <button class="btn primario">Pagar</button>
     </div>
-    <p class="ayuda ancho">El pago baja el saldo de la cuenta y la deuda de la tarjeta; pasa de «por pagar con tarjeta» a «gastado» sin cambiar tu disponible.</p>
   </form>
-
-  {# --- regularizar lo pagado antes de usar la app --- #}
-  {% set reg = regularizacion[t.id] %}
-  <details {{ 'open' if reg.revisado }}>
-    <summary>Regularizar cuotas que ya pagué antes de usar la app</summary>
-    <form method="post" action="{{ url_for('tarjetas.regularizar', tarjeta_id=t.id) }}" class="rejilla-form">
-      <label class="campo"><span class="etiqueta">Ya pagué todo lo facturado hasta el cierre del</span>
-        <input type="date" name="corte" value="{{ reg.corte.isoformat() if reg.corte }}" required></label>
-      {% if reg.revisado and reg.corte %}
-        <p class="ancho">Hasta el {{ reg.corte|fecha_corta }} figuran <strong>{{ reg.monto|clp }}</strong> sin pagar.</p>
-      {% elif reg.corte %}
-        <p class="ancho">Propuesta: tu último cierre. Pulsa «Revisar monto» para ver cuánto figura sin pagar.</p>
-      {% endif %}
-      <div class="acciones-form ancho">
-        <button class="btn secundario chico">Revisar monto</button>
-        {% if reg.revisado and reg.monto %}<button class="btn primario chico" name="confirmar" value="1">Marcar {{ reg.monto|clp }} como pagado</button>{% endif %}
-      </div>
-      <p class="ayuda ancho">Crea un pago sin cuenta: baja la deuda de la tarjeta pero <strong>no cambia ningún saldo</strong> (ya son los reales) ni el disponible de este mes.
-        Úsalo solo para cuotas que ya pagaste; lo pendiente real sigue apareciendo.</p>
-    </form>
-  </details>
-
-  {# --- proyección de cuotas --- #}
-  <h3>Cuotas de los próximos 12 meses</h3>
-  {% if r.proyeccion %}
-    {% set maximo = r.proyeccion|map(attribute='total')|max %}
-    <ul class="proyeccion">
-      {% for fila in r.proyeccion %}
-      <li title="{% for d, n, de, m in fila['items'] %}{{ d }} {{ n }}/{{ de }}: {{ m|clp }}{{ '; ' if not loop.last }}{% endfor %}">
-        <span class="mes-etq">{{ fila['mes']|mes_nombre }}</span>
-        <span class="barra-proy"><i style="width: {{ fila['total'] * 100 // maximo }}%"></i></span>
-        <span class="derecha">{{ fila['total']|clp }}</span>
-      </li>
-      {% endfor %}
-    </ul>
-    <p class="ayuda">Solo compras en cuotas y avances ya registrados.</p>
-  {% else %}
-    <p class="vacio">No hay cuotas pendientes registradas.</p>
   {% endif %}
-
-  {# --- compras --- #}
-  <h3>Compras y avances registrados</h3>
-  {% if r.compras %}
-  <div class="tabla-scroll">
-  <table class="tabla">
-    <thead><tr><th>Fecha</th><th>Detalle</th><th>Tipo</th><th class="num">Monto</th><th>Forma de pago</th><th></th></tr></thead>
-    <tbody>
-    {% for c in r.compras %}
-      <tr>
-        <td>{{ c.fecha|dia_mes }}</td>
-        <td>{{ c.categoria.icono ~ ' ' if c.categoria }}{{ c.descripcion }}</td>
-        <td>{{ 'Avance' if c.tipo == 'avance' else 'Compra' }}</td>
-        <td class="num">{{ c.monto_total|clp }}</td>
-        <td>{% if c.num_cuotas > 1 %}{{ c.num_cuotas }} cuotas de {{ c.valor_cuota|clp }}{% else %}Contado{% endif %}</td>
-        <td class="acciones-fila">{{ boton_icono_post(url_for('tarjetas.eliminar_compra', id=c.id), 'eliminar', 'Eliminar compra', 'peligro', '¿Eliminar esta compra con todas sus cuotas?') }}</td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
-  {% else %}
-    <p class="vacio">Aún no hay compras con esta tarjeta. Regístralas con «+ Gasto» → Pagar con «Tarjeta».</p>
-  {% endif %}
-  <details class="agregar">
-    <summary>+ Registrar un avance en efectivo</summary>
-    <form method="post" action="{{ url_for('tarjetas.avance', tarjeta_id=t.id) }}" class="rejilla-form">
-      <label class="campo"><span class="etiqueta">Monto *</span><input type="text" inputmode="numeric" data-miles name="monto" required></label>
-      <label class="campo"><span class="etiqueta">Cuotas</span><input type="number" name="cuotas" min="1" max="60" value="1"></label>
-      <label class="campo"><span class="etiqueta">Valor de la cuota</span><input type="text" inputmode="numeric" data-miles name="valor_cuota"></label>
-      <label class="campo"><span class="etiqueta">El dinero llega a *</span>
-        <select name="cuenta_id" required>{% for c in cuentas %}<option value="{{ c.id }}" {{ 'selected' if principal and c.id == principal.id }}>{{ c.nombre }}</option>{% endfor %}</select></label>
-      <label class="campo"><span class="etiqueta">Fecha</span><input type="date" name="fecha" value="{{ hoy.isoformat() }}" max="{{ hoy.isoformat() }}" required></label>
-      <p class="ayuda ancho">Un avance no es gasto ni ingreso: el dinero entra a tu cuenta y se devuelve en cuotas.</p>
-      <div class="acciones-form"><button class="btn primario chico">Registrar avance</button></div>
-    </form>
-  </details>
 </section>
 {% else %}
 <section class="panel">
   <p class="vacio">Aún no hay tarjetas. <a href="{{ url_for('configuracion.seccion', clave='tarjetas') }}">Agrega la primera en Configuración</a>.</p>
 </section>
-{% endfor %}
+{% endif %}
 {% endblock %}
 
 {% block scripts %}<script src="{{ url_for('static', filename='js/tarjetas.js') }}"></script>{% endblock %}
