@@ -10,8 +10,9 @@ Sin login, sin servicios externos: todo corre en `http://127.0.0.1:5000` y los d
 
 - **Fase 1 (MVP): terminada.** Cuentas, categorías, ingresos, gastos, transferencias, gastos fijos programados, créditos
   hipotecario y de consumo (cuota en pesos o en UF), registro rápido y dashboard con disponible real y por día.
-- **Fase 3 (tarjetas de crédito): terminada.** Periodos de facturación que varían, compras al contado y en cuotas, avances,
-  estimación del monto facturado, pago sin intereses, estados de cuenta reales, intereses y comisiones, proyección de cuotas.
+- **Fase 3 (tarjetas de crédito): terminada y luego simplificada.** Compras al contado y en cuotas, avances, aviso de cuánto
+  pagar antes del cierre y proyección de cuotas. Ya **no maneja intereses** (tasas, CAE, rotativo, pago mínimo, estados de
+  cuenta): la tarjeta solo tiene su **día de cierre**.
 - **Fase 2 (variables recurrentes y presupuesto): terminada.** Luz, agua y gas con monto estimado por promedio, historial por
   servicio, presupuesto mensual por categoría con barras de colores, copia del mes anterior y semáforo del mes.
 - Pendiente: Fase 4 (metas, reportes y gráficos) y Fase 5 (importación/exportación, respaldos y alertas).
@@ -36,12 +37,12 @@ python -m venv .venv                      # una sola vez
 
 | Pantalla | Para qué sirve |
 |---|---|
-| **Dashboard** | Disponible real y por día, cómo se calcula, ingresos esperados, **pagar la tarjeta sin intereses**, torta por categoría, próximos vencimientos (incluye pagos de tarjeta), cuentas, deudas y últimos movimientos. |
+| **Dashboard** | Disponible real y por día, cómo se calcula, ingresos esperados, **pagar la tarjeta antes del cierre**, torta por categoría, próximos vencimientos (incluye pagos de tarjeta), cuentas, deudas y últimos movimientos. |
 | **Movimientos** | Lista filtrable; crear, editar y borrar gastos, ingresos y transferencias. En un gasto eliges **Pagar con: Cuenta o Tarjeta** (contado o en cuotas). |
 | **Gastos programados** | Pendientes y pagados del mes (el ícono ✓ abre un modal para confirmar el pago: monto real, fecha y cuenta; «Deshacer» lo revierte) y la lista de gastos fijos. |
-| **Tarjetas** | Cupo, qué pagar para no tener intereses, periodos de facturación (estimado vs. real), pago de la tarjeta, cuotas de los próximos 12 meses, compras, avances y costos. |
+| **Tarjetas** | Cupo, cuánto pagar antes del cierre (y cuántos días faltan), periodos, pago de la tarjeta, regularizar lo ya pagado, cuotas de los próximos 12 meses, compras y avances. |
 | **Presupuesto** | Monto por categoría y mes, barras de avance (verde < 70 %, amarillo 70–90 %, rojo > 90 %), «Copiar mes anterior», «Usar sugeridos» y el semáforo del mes. |
-| **Configuración** | Cuentas, categorías, tarjetas (tasas y CAE), créditos, ingresos recurrentes y parámetros. |
+| **Configuración** | Cuentas, categorías, tarjetas (cupo y día de cierre), créditos, ingresos recurrentes y parámetros. |
 | **+ Gasto** (botón flotante) | Registro rápido: monto, categoría, cuenta o tarjeta (contado o cuotas); la fecha es hoy. |
 
 Las acciones de cada registro (editar, eliminar, pagar, deshacer, reactivar) son **íconos** con su nombre al pasar el cursor y como etiqueta para lectores de pantalla.
@@ -59,28 +60,23 @@ Las acciones de cada registro (editar, eliminar, pagar, deshacer, reactivar) son
 
 ## Tarjetas de crédito: cómo funciona
 
-La idea es poder comprar con la tarjeta, dejar tu plata en cuentas que rinden y **pagar antes de la fecha límite sin intereses**.
+La idea es comprar con la tarjeta, dejar tu plata en cuentas que rinden y **pagar antes del cierre** para que lo comprado no se
+facture y no pagues intereses. Por eso la tarjeta solo necesita su **día de cierre** (Configuración → Tarjetas).
 
-- **Tres montos, con los nombres de tu estado de cuenta:** *pago facturado* (lo que evita intereses si lo pagas hasta «pagar
-  hasta»), *pago total* (deuda completa) y *pago mínimo*. El mínimo solo se anota como dato: no hay botón para pagarlo y, si
-  pagas menos del facturado, la app avisa cuánto queda y el interés aproximado.
-- **Los periodos varían:** no hay un día de cierre fijo. Cada periodo es un registro con **desde, hasta (corte) y pagar hasta**
-  que escribes tú, como los ves en la app de tu banco (carga el mes actual y el siguiente). Lo que falte se estima a partir del
-  periodo vecino y se marca **«estimado»**; nunca se muestra como dato real. Las fechas se pueden corregir y las compras se
-  reubican solas.
-- **Una compra cae en el primer periodo cuyo corte es igual o posterior a su fecha.** En cuotas, la cuota 1 va a ese periodo y
-  las siguientes a los que vienen.
-- **Cuotas que ya pagaste antes de usar la app:** en *Tarjetas → Regularizar cuotas que ya pagué…* eliges el corte hasta el
-  que ya pagaste (propone el día antes de tu primer periodo cargado), revisas cuánto figura sin pagar y lo confirmas. Crea un
-  pago de tarjeta **sin cuenta**: baja la deuda pero no cambia ningún saldo ni el disponible del mes. El periodo estimado
-  inmediatamente anterior a uno real cierra el día antes de que este empiece (los periodos reales varían de largo).
-- **Monto facturado estimado** = compras al contado y cuotas del periodo + cuotas de avances + saldo sin pagar del estado
-  anterior (solo si ya venció su plazo) + interés rotativo aproximado (saldo × tasa mensual). No replica el cálculo del banco:
-  cuando ingresas el estado real, la app muestra la **diferencia** contra su estimación.
-- **Cupo:** utilizado = deuda inicial + compras (precio) + avances − pagos; disponible = total − utilizado. Se muestra junto al
-  cupo que informa el banco para que los compares.
-- **CAE** (Carga Anual Equivalente): el costo total anual de un crédito, para compararlos. Solo informativo, por modalidad
-  (rotativo, compras en cuotas y avance), igual que las tasas mensuales.
+- **Aviso de pago:** en el Dashboard y en Tarjetas ves cuánto pagar (lo ya cerrado sin pagar + lo del periodo en curso) y cuántos
+  días faltan para el cierre. El aviso se destaca desde 3 días antes del cierre, o siempre que haya periodos cerrados sin pagar, y
+  el pago aparece en «Próximos vencimientos» con fecha el día anterior al cierre.
+- **Periodos:** salen solos del día de cierre (cada mes cierra ese día, o el último del mes si es más corto) y empiezan el día
+  siguiente al cierre anterior. No hay fechas de estado de cuenta que cargar.
+- **Una compra cae en el primer periodo cuyo cierre es igual o posterior a su fecha.** En cuotas, la cuota 1 va a ese periodo y
+  las siguientes a los que vienen. El valor de la cuota se calcula en partes iguales (puedes corregirlo); no se separan intereses.
+- **Cuotas que ya pagaste antes de usar la app:** en *Tarjetas → Regularizar cuotas que ya pagué…* eliges el cierre hasta el
+  que ya pagaste (propone el último cierre), revisas cuánto figura sin pagar y lo confirmas. Crea un pago de tarjeta **sin cuenta**:
+  baja la deuda pero no cambia ningún saldo ni el disponible del mes.
+- **Cupo:** utilizado = deuda inicial + compras (precio) + avances − pagos; disponible = total − utilizado. Es una estimación:
+  compárala con la de tu banco.
+- **Quitado a propósito:** tasas, CAE, interés rotativo, pago mínimo/facturado/total, estados de cuenta y «Costos financieros».
+  Las columnas antiguas siguen en la base de datos pero no se usan.
 
 ## Reglas de negocio implementadas
 
@@ -89,6 +85,8 @@ La idea es poder comprar con la tarjeta, dejar tu plata en cuentas que rinden y 
   Si hoy es el día de ingreso, el próximo es el del mes siguiente; si el mes es más corto que el día configurado (30 en
   febrero) se usa su último día. Un disponible negativo se divide truncando hacia cero.
 - **Ingresos esperados:** un ingreso recurrente cuenta como esperado hasta que lo marcas como recibido.
+  Puede llegar un **día fijo** o el **último día hábil del mes** (lunes a viernes; los feriados no se consideran). Si el monto
+  varía, escribe uno aproximado: el botón «recibido» del Dashboard está activo siempre y deja corregir el monto real.
 - **Gasto fijo:** se genera «pendiente» al iniciar el mes; al pagarlo se crea el gasto real y se muestra la diferencia.
   «Deshacer» o borrar ese movimiento lo deja pendiente otra vez.
 - **Transferencias** no son gasto ni ingreso. **Créditos:** la cuota completa es gasto (categorías «Crédito hipotecario» y
@@ -105,7 +103,6 @@ La idea es poder comprar con la tarjeta, dejar tu plata en cuentas que rinden y 
     a cuál de estos casos corresponde.
   - La torta por categoría sigue mostrando **en qué gastas** (las compras con tarjeta por su categoría), por lo que su total
     puede diferir de «Gastado hasta hoy».
-  - El **interés** de una compra con interés y los **intereses y comisiones** del estado de cuenta van a «Costos financieros».
   - Un **avance no es gasto ni ingreso**: el dinero entra a una cuenta y sus cuotas son «por pagar» en el mes en que se facturan.
 - **Eliminar:** si el registro (cuenta, categoría, tarjeta, crédito, ingreso recurrente) tiene historial, se **archiva**
   (conserva el historial, desaparece de listas y totales, se puede reactivar); si no, se borra. Una cuenta con saldo no se
@@ -121,12 +118,11 @@ La idea es poder comprar con la tarjeta, dejar tu plata en cuentas que rinden y 
 - **Variables recurrentes:** el promedio redondea al peso más cercano y solo considera meses pagados anteriores al mes que
   se estima. El presupuesto es por mes calendario y no se arrastra; «Copiar mes anterior» no pisa los montos ya definidos.
 - Los movimientos de tarjeta **no se editan**: se borran y se vuelven a registrar (así sus cuotas y periodos no se desfasan).
-- El valor de la cuota de una compra se escribe como lo informa el banco; si suma más que el precio, se marca «con interés»
-  y la diferencia se reparte en partes iguales entre las cuotas.
+- El valor de la cuota de una compra es el precio dividido en partes iguales, salvo que lo corrijas; no se calculan intereses.
 - Modelos agregados a los 10 del `CLAUDE.md`: `Credito`, `IngresoProgramado`, `Configuracion` y el tipo de movimiento `avance`;
-  `PresupuestoMensual` (Fase 2) y el parámetro `ventana_promedio`; `Movimiento` tiene además `cuenta_destino_id`, `compra_tarjeta_id` y `estado_cuenta_id`. `EstadoCuentaTarjeta` hace de
-  calendario de periodos: se crea de antemano con sus fechas y se completa con los datos reales.
-- Montos siempre enteros (CLP). La UF se guarda en diezmilésimas y su valor en centésimas de peso; tasas y CAE en centésimas de %.
+  `PresupuestoMensual` (Fase 2) y el parámetro `ventana_promedio`; `Movimiento` tiene además `cuenta_destino_id`, `compra_tarjeta_id` y `estado_cuenta_id`. `EstadoCuentaTarjeta` quedó sin uso
+  (los periodos se calculan desde el día de cierre).
+- Montos siempre enteros (CLP). La UF se guarda en diezmilésimas y su valor en centésimas de peso.
 - Sin protección CSRF ni login: pensada para uso personal en `localhost`.
 
 ## Estructura

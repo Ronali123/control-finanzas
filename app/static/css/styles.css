@@ -230,3 +230,7 @@ details.agregar { margin: .6rem 0; }
 .semaforo.amarillo { border-left-color: var(--atencion); background: var(--atencion-fondo); }
 .semaforo.rojo { border-left-color: var(--negativo); background: var(--negativo-fondo); }
 .semaforo h2 { margin-top: 0; }
+
+/* --- Aviso de pago antes del cierre --- */
+.aviso-cierre { border-left: 6px solid var(--atencion); background: var(--atencion-fondo); padding: .6rem .9rem; border-radius: var(--radio); }
+.aviso-texto { margin: .3rem 0; color: var(--atencion); }

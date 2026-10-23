@@ -85,8 +85,7 @@ def _leer_compra_con_tarjeta(form, datos: dict, existente) -> dict:
     categoria = _categoria(form.get("categoria_id"), "gasto")
     descripcion = v.opcional(form.get("descripcion"), "Descripción", 200) or categoria.nombre
     return {"tarjeta": tarjeta, "fecha": datos["fecha"], "descripcion": descripcion, "categoria": categoria,
-            "monto_total": datos["monto"], "num_cuotas": cuotas, "valor_cuota": valor_cuota,
-            "con_interes": str(form.get("con_interes") or "").lower() in ("on", "1", "true", "si")}
+            "monto_total": datos["monto"], "num_cuotas": cuotas, "valor_cuota": valor_cuota}
 
 
 def _guardar(datos: dict, texto: str) -> None:
@@ -102,11 +101,9 @@ def _guardar(datos: dict, texto: str) -> None:
     cargo = resultado.primer_cargo
     if cargo is not None:
         p = cargo.periodo
-        mensaje += f" Se factura el {p.hasta:%d/%m/%Y} y se paga hasta el {p.pagar_hasta:%d/%m/%Y}."
-        if p.estimado:
-            mensaje += " Esas fechas son estimadas: confirma tus periodos en Tarjetas."
+        mensaje += f" Se factura en el cierre del {p.hasta:%d/%m/%Y}: págala antes para no pagar intereses."
     else:
-        mensaje += " Aún no hay periodos de facturación: ingresa sus fechas en Tarjetas para saber cuándo pagar."
+        mensaje += " Esta tarjeta no tiene día de cierre: agrégalo en Configuración para saber cuándo pagar."
     flash(mensaje, "ok")
     if resultado.excede_cupo:
         flash("Ojo: esta compra supera el cupo disponible estimado de la tarjeta.", "info")
@@ -206,8 +203,6 @@ def eliminar(id: int):
     elif movimiento.compra_tarjeta_id is not None:
         tarjetas.eliminar_compra(db.session.get(CompraTarjeta, movimiento.compra_tarjeta_id))
         flash("Compra con tarjeta eliminada (con todas sus cuotas).", "ok")
-    elif movimiento.estado_cuenta_id is not None and movimiento.tipo == "gasto":
-        flash("Estos intereses y comisiones vienen de un estado de cuenta: cámbialos en Tarjetas.", "error")
     else:
         db.session.delete(movimiento)
         db.session.commit()

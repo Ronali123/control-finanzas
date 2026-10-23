@@ -38,8 +38,7 @@
         <input type="number" name="cuotas" min="2" max="60" value="{{ v.get('cuotas') or 3 }}"></label>
       <label class="campo"><span class="etiqueta">Valor de la cuota</span>
         <input type="text" inputmode="numeric" data-miles name="valor_cuota" value="{{ v.get('valor_cuota', '') }}" autocomplete="off"></label>
-      <label class="casilla"><input type="checkbox" name="con_interes" {{ 'checked' if v.get('con_interes') }}> Con interés</label>
-      <p class="ayuda" style="grid-column: 1 / -1">El valor de la cuota se calcula solo; corrígelo si tu banco cobra otro (con interés).</p>
+      <p class="ayuda" style="grid-column: 1 / -1">El valor de la cuota se calcula solo; corrígelo si tu banco cobra otro.</p>
     </div>
   </div>
   {% endif %}

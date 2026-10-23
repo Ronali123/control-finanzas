@@ -61,10 +61,8 @@ def cargar(hoy: date) -> None:
     sueldo = IngresoProgramado(nombre="Sueldo", monto=1_800_000, dia=30, cuenta_id=principal.id,
                                categoria_id=cats["Sueldo"].id)
     db.session.add(sueldo)
-    tarjeta = TarjetaCredito(
-        nombre="Itaú Mastercard", banco="Itaú", cupo_total=1_500_000, dia_cierre=20, dia_vencimiento=5,
-        tasa_interes_mensual=210, cae_rotativo=2830, tasa_cuotas=190, cae_cuotas=2510, tasa_avance=240, cae_avance=3280,
-        cupo_utilizado_inicial=180_000)  # tasas y CAE de ejemplo: reemplázalos por los de tu estado de cuenta
+    tarjeta = TarjetaCredito(nombre="Itaú Mastercard", banco="Itaú", cupo_total=1_500_000, dia_cierre=20,
+                             cupo_utilizado_inicial=180_000)
     db.session.add(tarjeta)
 
     for nombre, categoria, monto, dia in [("Internet hogar", "Internet", 24_990, 10), ("Plan celular", "Teléfono", 19_990, 15),
@@ -114,21 +112,17 @@ def cargar(hoy: date) -> None:
                                   cuenta_destino_id=cuentas[destino].id))
     db.session.commit()
 
-    # --- tarjeta: periodos (anterior, en curso y siguiente), compras, un estado real y su pago ---
-    actual = calc.periodo_desde_dias(hoy, 20, 5)
-    previo, siguiente = calc.desplazar_periodo(actual, -1), calc.desplazar_periodo(actual, 1)
-    estados = {p.hasta: tarjetas.guardar_periodo(tarjeta, p.desde, p.hasta, p.pagar_hasta) for p in (previo, actual, siguiente)}
-    compra_previa = previo.hasta - timedelta(days=5)
+    # --- tarjeta: compras (con cuotas) y un pago, según el día de cierre ---
+    cierre_previo = tarjetas.cierre_anterior(tarjeta, hoy) or hoy - timedelta(days=30)
+    compra_previa = cierre_previo - timedelta(days=5)
     for fecha, descripcion, categoria, monto, cuotas, valor in [
         (compra_previa, "Notebook", "Hogar", 600_000, 6, 100_000),
         (compra_previa, "Supermercado del mes", "Supermercado", 140_000, 1, 0),
-        (max(previo.hasta + timedelta(days=1), min(hoy, dia(8))), "Zapatillas", "Ropa", 89_990, 3, 29_997),
-        (max(previo.hasta + timedelta(days=1), min(hoy, dia(11))), "Cena", "Comida fuera", 45_000, 1, 0),
+        (max(cierre_previo + timedelta(days=1), min(hoy, dia(8))), "Zapatillas", "Ropa", 89_990, 3, 29_997),
+        (max(cierre_previo + timedelta(days=1), min(hoy, dia(11))), "Cena", "Comida fuera", 45_000, 1, 0),
     ]:
         tarjetas.registrar_compra(tarjeta, fecha, descripcion, cats[categoria], monto, cuotas, valor)
-    estado_previo = estados[previo.hasta]
-    tarjetas.guardar_datos_reales(estado_previo, 245_300, 36_800, 610_000, 0, 0, 610_000, 890_000)
-    tarjetas.registrar_pago(tarjeta, principal, 245_300, min(hoy, previo.pagar_hasta), estado_previo, hoy)
+    tarjetas.registrar_pago(tarjeta, principal, 245_300, min(hoy, cierre_previo + timedelta(days=1)))
 
     # --- gastos programados del mes: los que ya vencieron se dejan pagados ---
     mes = fechas.mes_clave(hoy)

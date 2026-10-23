@@ -81,34 +81,35 @@
 
 {% if resumenes_tarjetas %}
 <section class="panel">
-  <h2>Pagar la tarjeta sin intereses</h2>
-  <p class="ayuda">La meta es pagar el <strong>pago facturado</strong> hasta la fecha «pagar hasta». El pago mínimo no se recomienda: lo que queda se arrastra al mes siguiente con intereses.</p>
+  <h2>Pagar la tarjeta antes del cierre</h2>
+  <p class="ayuda">Si pagas lo comprado <strong>antes del cierre</strong>, no se factura y no pagas intereses.</p>
   {% for r in resumenes_tarjetas %}
-  <div class="bloque-tarjeta">
+  <div class="bloque-tarjeta {{ 'aviso-cierre' if r.hay_aviso }}">
     <div class="fila-info"><strong>💳 {{ r.tarjeta.nombre }}</strong></div>
-    {% if r.sin_periodos %}
-      <p class="ayuda">Aún no cargas las fechas de tus periodos de facturación: <a href="{{ url_for('tarjetas.index') }}#tarjeta-{{ r.tarjeta.id }}">ingrésalas aquí</a> para saber cuándo pagar.</p>
+    {% if r.sin_cierre %}
+      <p class="ayuda">Esta tarjeta no tiene día de cierre: <a href="{{ url_for('configuracion.seccion', clave='tarjetas', editar=r.tarjeta.id) }}">agrégalo</a> para saber cuándo pagar.</p>
     {% else %}
+      {% if r.hay_aviso %}
+        <p class="aviso-texto"><strong>⏰ {% if r.por_pagar_cerrados %}Tienes {{ r.por_pagar_cerrados|clp }} de periodos ya cerrados por pagar.{% endif %}
+          {% if r.acumulado_en_curso %}Paga {{ r.acumulado_en_curso|clp }} antes del {{ r.cierre|fecha_corta }}{% if r.dias_para_cierre > 0 %} (en {{ r.dias_para_cierre }} día{{ '' if r.dias_para_cierre == 1 else 's' }}){% else %} (hoy cierra){% endif %} para que no se facture.{% endif %}</strong></p>
+      {% endif %}
       <ul class="lista">
-        <li><div class="fila-info"><span>Estados cerrados por pagar</span>
-            <span class="sub">{% if r.proximo_pago %}pagar hasta el {{ r.proximo_pago.periodo.pagar_hasta|fecha_corta }}
-              ({% if r.proximo_pago.dias_para_pagar >= 0 %}en {{ r.proximo_pago.dias_para_pagar }} días{% else %}venció hace {{ -r.proximo_pago.dias_para_pagar }} días{% endif %}){% if not r.proximo_pago.tiene_real %} · monto estimado{% endif %}{% else %}nada pendiente{% endif %}</span></div>
-          <span class="derecha">{{ r.por_pagar_cerrados|clp }}</span></li>
-        {% if r.en_curso %}
-        <li><div class="fila-info"><span>Periodo en curso (estimado)</span>
-            <span class="sub">cierra el {{ r.en_curso.periodo.hasta|fecha_corta }} · se paga hasta el {{ r.en_curso.periodo.pagar_hasta|fecha_corta }}{% if r.en_curso.periodo.estimado %} · fechas estimadas{% endif %}</span></div>
-          <span class="derecha">{{ r.acumulado_en_curso|clp }}</span></li>
+        {% if r.por_pagar_cerrados %}
+        <li><div class="fila-info"><span>De periodos ya cerrados</span><span class="sub">ya se facturó</span></div>
+          <span class="derecha neg">{{ r.por_pagar_cerrados|clp }}</span></li>
         {% endif %}
+        <li><div class="fila-info"><span>Periodo en curso</span>
+            <span class="sub">cierra el {{ r.cierre|fecha_corta }}{% if r.dias_para_cierre > 0 %} · en {{ r.dias_para_cierre }} día{{ '' if r.dias_para_cierre == 1 else 's' }}{% else %} · hoy{% endif %}</span></div>
+          <span class="derecha">{{ r.acumulado_en_curso|clp }}</span></li>
         <li><div class="fila-info"><strong>Total para no pagar intereses</strong></div>
-          <span class="derecha"><strong>{{ r.total_sin_intereses|clp }}</strong></span></li>
+          <span class="derecha"><strong>{{ r.total_para_pagar|clp }}</strong></span></li>
       </ul>
       {% if principal %}
-        {% set sobra = saldo_principal - r.total_sin_intereses %}
+        {% set sobra = saldo_principal - r.total_para_pagar %}
         <p class="sub">Tu cuenta principal tiene {{ saldo_principal|clp }}:
           {% if sobra >= 0 %}<span class="pos">te sobran {{ sobra|clp }}</span> después de pagar.
           {% else %}<span class="neg">te faltan {{ (-sobra)|clp }}</span>. <a href="{{ url_for('movimientos.nuevo', tipo='transferencia', monto=-sobra) }}">Transferir desde un ahorro</a>{% endif %}</p>
       {% endif %}
-      {% if r.falta_proximo %}<p class="sub">Falta cargar el periodo del próximo mes.</p>{% endif %}
     {% endif %}
     <p class="sub"><a href="{{ url_for('tarjetas.index') }}#tarjeta-{{ r.tarjeta.id }}">Ver tarjeta y registrar pago</a></p>
   </div>

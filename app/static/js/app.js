@@ -68,20 +68,15 @@
     var monto = form.querySelector('[name="monto"]');
     var n = caja.querySelector('[name="cuotas"]');
     var valor = caja.querySelector('[name="valor_cuota"]');
-    var interes = caja.querySelector('[name="con_interes"]');
     if (!monto || !n || !valor) return;
     function num(el) { return parseInt((el.value || '').replace(/\D/g, ''), 10) || 0; }
-    function revisarInteres() {
-      if (interes) interes.checked = num(valor) * num(n) > num(monto) + num(n);  // cuotas que suman más que el precio
-    }
     function sugerir() {
       if (valor.dataset.manual !== '1') {
         var m = num(monto), c = num(n);
         valor.value = m && c ? formatoMiles(Math.round(m / c)) : '';
       }
-      revisarInteres();
     }
-    valor.addEventListener('input', function () { valor.dataset.manual = '1'; revisarInteres(); });
+    valor.addEventListener('input', function () { valor.dataset.manual = '1'; });
     monto.addEventListener('input', sugerir);
     n.addEventListener('input', sugerir);
     if (!valor.value) sugerir();
