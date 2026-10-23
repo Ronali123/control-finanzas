@@ -34,22 +34,22 @@
 </section>
 
 <section class="tarjetas-kpi" aria-label="Cómo se calcula">
-  <article class="kpi">
+  <article class="kpi kpi-ingresos">
     <span class="kpi-titulo">Ingresos del mes</span>
     <strong>{{ r.ingresos_total|clp }}</strong>
     <small>{{ e.ingresos_recibidos|clp }} recibidos · {{ e.ingresos_esperados|clp }} esperados</small>
   </article>
-  <article class="kpi">
+  <article class="kpi kpi-gastado">
     <span class="kpi-titulo">− Gastado hasta hoy</span>
     <strong>{{ e.gastado_hasta_hoy|clp }}</strong>
     <small>Dinero que ya salió este mes{% if cuotas_tarjeta.pagado %} (incluye {{ cuotas_tarjeta.pagado|clp }} de pagos de tarjeta){% endif %}</small>
   </article>
-  <article class="kpi">
+  <article class="kpi kpi-comprometido">
     <span class="kpi-titulo">− Comprometido pendiente</span>
     <strong>{{ e.comprometido_pendiente|clp }}</strong>
     <small>Gastos programados sin pagar{% if cuotas_tarjeta.por_pagar %} + {{ cuotas_tarjeta.por_pagar|clp }} por pagar con tarjeta{% endif %} <a href="{{ url_for('programados.lista') }}">ver</a></small>
   </article>
-  <article class="kpi">
+  <article class="kpi kpi-ahorro">
     <span class="kpi-titulo">− Ahorro planificado</span>
     <strong>{{ e.ahorro_planificado|clp }}</strong>
     <small>Se aparta cada mes <a href="{{ url_for('configuracion.seccion', clave='parametros') }}">cambiar</a></small>

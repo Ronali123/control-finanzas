@@ -238,3 +238,14 @@ details.agregar { margin: .6rem 0; }
 /* --- Tarjetas por pestañas y cupo editable --- */
 .cupo-form { display: flex; gap: 1rem; align-items: end; flex-wrap: wrap; margin: .6rem 0; }
 .cupo-form input { max-width: 11rem; }
+
+/* --- Indicadores del dashboard con color --- */
+.kpi { border-left-width: 6px; }
+.kpi-ingresos { border-left-color: var(--positivo); background: var(--positivo-fondo); }
+.kpi-ingresos strong { color: var(--positivo); }
+.kpi-gastado { border-left-color: var(--negativo); background: var(--negativo-fondo); }
+.kpi-gastado strong { color: var(--negativo); }
+.kpi-comprometido { border-left-color: var(--atencion); background: var(--atencion-fondo); }
+.kpi-comprometido strong { color: var(--atencion); }
+.kpi-ahorro { border-left-color: var(--primario); }
+.kpi-ahorro strong { color: var(--primario); }
