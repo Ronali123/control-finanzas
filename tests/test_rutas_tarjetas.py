@@ -234,7 +234,7 @@ def test_el_aviso_dice_que_el_pago_paso_de_por_pagar_a_gastado(client, base, tar
 
 
 def test_el_aviso_dice_cuando_el_pago_cubrio_compras_de_meses_anteriores(client, base, tarjeta):
-    client.post("/movimientos/nuevo", data=gasto(base, tarjeta, fecha="2026-09-10", monto="90.000"))
+    client.post("/movimientos/nuevo", data=gasto(base, tarjeta, fecha="2026-09-25", monto="90.000"))
     html = _pagar(client, base, tarjeta, "90.000")
     assert "$90.000 cubrieron compras de meses anteriores" in html and "tu disponible no cambia" in html
 
@@ -247,7 +247,7 @@ def test_el_aviso_dice_cuando_el_pago_si_baja_el_disponible(client, base, tarjet
 
 
 def test_un_pago_mixto_se_reparte_en_el_aviso(client, base, tarjeta):
-    client.post("/movimientos/nuevo", data=gasto(base, tarjeta, fecha="2026-09-10", monto="40.000"))     # septiembre
+    client.post("/movimientos/nuevo", data=gasto(base, tarjeta, fecha="2026-09-25", monto="40.000"))     # septiembre
     client.post("/movimientos/nuevo", data=gasto(base, tarjeta, fecha="2026-10-17", monto="50.000"))     # octubre
     html = _pagar(client, base, tarjeta, "90.000")
     assert "$40.000 cubrieron compras de meses anteriores" in html

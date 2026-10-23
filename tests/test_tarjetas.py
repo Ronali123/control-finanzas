@@ -85,7 +85,7 @@ def test_tarjeta_sin_dia_de_cierre_avisa_que_falta(base):
 # --- pagos ------------------------------------------------------------------------------------
 
 def test_el_pago_de_la_tarjeta_baja_la_cuenta_pero_no_es_gasto(tarjeta, base):
-    comprar(tarjeta, base, 90_000, fecha=date(2026, 9, 10))
+    comprar(tarjeta, base, 90_000, fecha=date(2026, 9, 25))
     antes = disponible()
     saldo_antes = saldos_de_cuentas()[base["principal"].id]
     tarjetas.registrar_pago(tarjeta, base["principal"], 90_000, date(2026, 10, 4))
@@ -173,7 +173,7 @@ def test_pago_parcial_mueve_solo_lo_pagado(tarjeta, base):
 
 def test_pagar_en_el_mes_siguiente_lo_comprado_antes_no_vuelve_a_bajar_el_disponible(tarjeta, base):
     """Se compró en septiembre (ya descontado entonces) y se paga en octubre: octubre no se entera."""
-    comprar(tarjeta, base, 90_000, fecha=date(2026, 9, 10))
+    comprar(tarjeta, base, 90_000, fecha=date(2026, 9, 25))
     antes = disponible()
     tarjetas.registrar_pago(tarjeta, base["principal"], 90_000, date(2026, 10, 4))
     assert disponible() == antes and entrada().gastado_hasta_hoy == 0
@@ -337,12 +337,47 @@ def test_las_cuotas_no_entran_al_cupo_aunque_se_paguen(tarjeta, base):
     assert tarjetas.resumen_cupo(tarjeta)["utilizado_estimado"] == 500_000
 
 
-def test_el_pago_del_estado_cubre_lo_contado_y_el_resto_de_las_cuotas_baja_el_disponible_ese_mes(tarjeta, base):
-    """Pagas al inicio del mes el estado: contado de octubre + 165.000 de cuotas. Lo contado ya estaba descontado."""
+def test_pagar_el_estado_a_inicio_de_mes_baja_el_disponible_de_ese_mes(tarjeta, base):
+    """Pagas al inicio del mes el estado: contado de octubre (no pagado antes del cierre) + cuotas: todo baja el disponible de noviembre."""
     comprar(tarjeta, base, 100_000, fecha=date(2026, 10, 10))
     comprar(tarjeta, base, 300_000, cuotas=3, valor_cuota=165_000 // 1, fecha=date(2026, 10, 12))
     hoy_nov = date(2026, 11, 3)
     tarjetas.registrar_pago(tarjeta, base["principal"], 265_000, hoy_nov)
     nov = tarjetas.tarjetas_del_mes("2026-11", hoy_nov)
-    assert (nov.liberado, nov.pagado) == (100_000, 165_000)   # 100.000 ya descontados en octubre; 165.000 son plata nueva de noviembre
+    assert (nov.liberado, nov.pagado) == (0, 265_000)   # lo contado no pagado antes del cierre ya era estado de cuenta: todo es plata nueva de noviembre
 
+
+
+# --- lo contado que no pagas antes del cierre pasa al estado de cuenta --------------------------------------
+
+def test_lo_contado_sin_pagar_deja_de_afectar_el_disponible_al_cerrar_el_ciclo(tarjeta, base):
+    comprar(tarjeta, base, 100_000, fecha=date(2026, 10, 10))                    # el ciclo cierra el 20/10
+    antes_del_cierre = date(2026, 10, 20)
+    assert tarjetas.tarjetas_del_mes("2026-10", antes_del_cierre).por_pagar == 100_000   # el día del cierre aún cuenta
+    despues = date(2026, 10, 21)
+    assert tarjetas.tarjetas_del_mes("2026-10", despues).por_pagar == 0                  # ya pasó al estado de cuenta
+    assert tarjetas.resumen_tarjeta(tarjeta, despues).por_pagar == 0                     # nuevo ciclo, nada por pagar
+
+
+def test_al_cerrar_el_ciclo_sube_el_disponible_y_al_pagar_el_estado_baja_el_del_mes_del_pago(tarjeta, base):
+    comprar(tarjeta, base, 100_000, fecha=date(2026, 10, 10))
+    comprometido = lambda hoy: consultas.resumen_mes(hoy)["entrada"].comprometido_pendiente
+    assert comprometido(date(2026, 10, 19)) == 100_000
+    assert comprometido(date(2026, 10, 21)) == 0
+    tarjetas.registrar_pago(tarjeta, base["principal"], 100_000, date(2026, 11, 3))
+    nov = consultas.resumen_mes(date(2026, 11, 3))["entrada"]
+    assert nov.gastado_hasta_hoy == 100_000                                              # sale plata nueva en noviembre
+
+
+def test_lo_pagado_antes_del_cierre_sigue_siendo_gastado_despues_del_cierre(tarjeta, base):
+    comprar(tarjeta, base, 100_000, fecha=date(2026, 10, 10))
+    tarjetas.registrar_pago(tarjeta, base["principal"], 100_000, date(2026, 10, 15))
+    e = consultas.resumen_mes(date(2026, 10, 25))["entrada"]
+    assert (e.gastado_hasta_hoy, e.comprometido_pendiente) == (100_000, 0)
+
+
+def test_un_pago_parcial_antes_del_cierre_no_deja_el_resto_afectando_despues(tarjeta, base):
+    comprar(tarjeta, base, 100_000, fecha=date(2026, 10, 10))
+    tarjetas.registrar_pago(tarjeta, base["principal"], 60_000, date(2026, 10, 15))
+    e = consultas.resumen_mes(date(2026, 10, 25))["entrada"]
+    assert (e.gastado_hasta_hoy, e.comprometido_pendiente) == (60_000, 0)                # los 40.000 restantes pasaron al estado

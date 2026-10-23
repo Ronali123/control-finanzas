@@ -68,6 +68,9 @@ La idea es comprar con la tarjeta y **pagar lo contado antes del cierre**, para 
   contado desde el último cierre**, con el total, lo ya pagado y **lo que falta pagar antes del cierre**.
 - **Pagar:** el botón «Pagar» registra un **pago de tarjeta** desde la cuenta que elijas (monto sugerido: lo que falta del contado).
   Los pagos cubren primero las compras más antiguas del ciclo; pagar de más no deja saldo negativo.
+- **Si no pagas antes del cierre:** lo contado que quedó sin pagar **pasa al estado de cuenta** (lo pagas el mes siguiente). Desde
+  el día después del cierre deja de ser «por pagar» y **deja de bajar tu disponible**; cuando pagues el estado, ese monto es plata
+  nueva que sale y baja el disponible del mes en que pagas. Lo que sí pagaste antes del cierre sigue contando como gastado.
 - **Aviso:** el Dashboard avisa («Paga $X antes del dd/mm») desde 3 días antes del cierre, y el pago aparece en «Próximos
   vencimientos» con fecha el día anterior al cierre.
 - **Compras en cuotas: solo informativas.** Al registrarlas con «+ Gasto» indicas el N.º de cuotas y el valor de cada una. Quedan

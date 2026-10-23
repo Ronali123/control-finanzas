@@ -252,12 +252,18 @@ class TarjetasDelMes:
 def cargos_y_pagos(tarjeta: TarjetaCredito, hoy: date):
     """(cargos, pagos) de una tarjeta, como hechos (fecha, orden, monto).
 
-    Cargos = gastos al contado con la tarjeta, el día en que ocurrieron. Las compras en cuotas no son cargos: son informativas."""
+    Cargos = gastos al contado con la tarjeta, el día en que ocurrieron, mientras su ciclo no haya cerrado. Las compras en
+    cuotas no son cargos: son informativas."""
     cargos: list[calc.Hecho] = [
         (m.fecha, m.id, m.monto)
         for m in (Movimiento.query.outerjoin(CompraTarjeta, CompraTarjeta.id == Movimiento.compra_tarjeta_id)
                   .filter(Movimiento.tarjeta_id == tarjeta.id, Movimiento.tipo == "gasto",
                           db.or_(CompraTarjeta.id.is_(None), CompraTarjeta.num_cuotas == 1)).all())]
+    if tarjeta.dia_cierre and cargos:
+        # Lo contado que no pagaste antes del cierre ya pasó al estado de cuenta (se paga el mes siguiente): deja de ser
+        # «por pagar» y de bajar el disponible; cuando lo pagues será plata nueva que sale ese mes.
+        periodos = calc.periodos_por_cierre(tarjeta.dia_cierre, min(c[0] for c in cargos), hoy)
+        cargos = [c for c in cargos if next(p.hasta for p in periodos if p.hasta >= c[0]) >= hoy]
     pagos: list[calc.Hecho] = [(m.fecha, m.id, m.monto)
                                for m in Movimiento.query.filter_by(tarjeta_id=tarjeta.id, tipo="pago_tarjeta").all()]
     return cargos, pagos
