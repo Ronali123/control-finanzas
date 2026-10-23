@@ -70,8 +70,11 @@ La idea es comprar con la tarjeta y **pagar lo contado antes del cierre**, para 
   Los pagos cubren primero las compras más antiguas del ciclo; pagar de más no deja saldo negativo.
 - **Aviso:** el Dashboard avisa («Paga $X antes del dd/mm») desde 3 días antes del cierre, y el pago aparece en «Próximos
   vencimientos» con fecha el día anterior al cierre.
-- **Compras en cuotas:** no se detallan en la pestaña (se facturan igual aunque pagues antes), pero **sí cuentan en tu disponible**:
-  la 1.ª cuota al comprar y las siguientes en el mes en que se facturan.
+- **Compras en cuotas: solo informativas.** Al registrarlas con «+ Gasto» indicas el N.º de cuotas y el valor de cada una. Quedan
+  en una sección aparte de la pestaña, con los meses en que se factura cada cuota: la 1.ª cuota cae en el primer cierre igual o
+  posterior a la fecha de compra (si compras después del cierre, parte el mes siguiente). **No** cuentan como «por pagar», no
+  mueven el cupo y no bajan el disponible; pesan recién cuando pagas la tarjeta (el pago de lo facturado: lo que cubre lo contado
+  ya estaba descontado y el resto, p. ej. las cuotas, baja el disponible de ese mes).
 - **Quitado a propósito:** tasas, CAE, rotativo, pago mínimo, estados de cuenta, periodos a mano, avances, regularización y
   «Costos financieros». Las columnas antiguas siguen en la base de datos pero no se usan.
 

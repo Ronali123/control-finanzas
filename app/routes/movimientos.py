@@ -97,11 +97,13 @@ def _guardar(datos: dict, texto: str) -> None:
         flash(texto, "ok")
         return
     resultado = tarjetas.registrar_compra(**compra)
-    mensaje = "Compra con tarjeta registrada."
+    en_cuotas = resultado.compra.num_cuotas > 1
+    mensaje = "Compra en cuotas registrada (solo informativa)." if en_cuotas else "Compra con tarjeta registrada."
     cargo = resultado.primer_cargo
     if cargo is not None:
         p = cargo.periodo
-        mensaje += f" Se factura en el cierre del {p.hasta:%d/%m/%Y}: págala antes para no pagar intereses."
+        mensaje += (f" La 1.ª cuota se factura en el cierre del {p.hasta:%d/%m/%Y}." if en_cuotas
+                    else f" Se factura en el cierre del {p.hasta:%d/%m/%Y}: págala antes para no pagar intereses.")
     else:
         mensaje += " Esta tarjeta no tiene día de cierre: agrégalo en Configuración para saber cuándo pagar."
     flash(mensaje, "ok")

@@ -38,7 +38,8 @@ def test_la_pantalla_es_corta_y_muestra_el_contado_del_ciclo(client, base, tarje
                                                  descripcion="TV"))
     html = client.get("/tarjetas/").get_data(as_text=True)
     assert "Compras al contado desde el" in html and "Super" in html and "Por pagar antes del cierre" in html
-    assert "TV" not in html                                                  # las cuotas no se detallan
+    assert "Compras en cuotas" in html and "3 × $40.000" in html            # las cuotas van aparte, solo informativas
+    assert "Total al contado" in html and "$90.000" in html and "$120.000" not in html
     for texto in ("Cómo usar esta pantalla", "Periodos", "Rotativo", "CAE", "Regularizar", "avance"):
         assert texto not in html
 

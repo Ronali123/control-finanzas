@@ -8,7 +8,7 @@ from datetime import date
 
 from ..db import db
 from ..models import Categoria, PresupuestoMensual
-from . import consultas, fechas, tarjetas
+from . import consultas, fechas
 from .presupuesto_calculo import color_barra, porcentaje, porcentaje_de_dias, semaforo_mes
 
 
@@ -51,8 +51,7 @@ def gastado_por_categoria(mes: str, hoy: date) -> dict[int | None, int]:
     tope = min(fin, hoy)
     if tope < inicio:
         return {}
-    extra = tarjetas.tarjetas_del_mes(mes, hoy).por_categoria
-    return {d["id"]: d["total"] for d in consultas.gastos_por_categoria(inicio, tope, extra)}
+    return {d["id"]: d["total"] for d in consultas.gastos_por_categoria(inicio, tope)}
 
 
 def filas_del_mes(mes: str, hoy: date) -> list[FilaPresupuesto]:

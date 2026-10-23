@@ -45,28 +45,9 @@ def test_compra_al_contado_es_gasto_el_dia_de_la_compra_y_baja_el_disponible(tar
     assert r.primer_cargo.periodo.hasta == date(2026, 10, 20)
 
 
-def test_compra_en_cuotas_solo_cuenta_la_primera_cuota_hoy(tarjeta, base):
-    antes = disponible()
-    comprar(tarjeta, base, 120_000, cuotas=3, valor_cuota=40_000)
-    mov = Movimiento.query.one()
-    assert mov.monto == 40_000 and "cuota 1/3" in mov.descripcion
-    assert disponible() == antes - 40_000
-
-
 def test_sin_valor_de_cuota_las_cuotas_son_iguales_y_sin_interes(tarjeta, base):
     c = comprar(tarjeta, base, 120_000, cuotas=3).compra
     assert (c.valor_cuota, c.con_interes) == (40_000, False)
-
-
-def test_cuotas_siguientes_son_por_pagar_en_el_mes_en_que_se_facturan(tarjeta, base):
-    comprar(tarjeta, base, 120_000, cuotas=3, valor_cuota=40_000)
-    octubre = tarjetas.tarjetas_del_mes("2026-10", HOY)
-    assert (octubre.cargos, octubre.por_pagar, octubre.pagado) == (40_000, 40_000, 0)      # la 1.ª cuota
-    antes_del_corte = tarjetas.tarjetas_del_mes("2026-11", date(2026, 11, 10))
-    assert (antes_del_corte.cargos, antes_del_corte.por_pagar) == (40_000, 40_000)         # cuota 2, aún sin facturar
-    assert antes_del_corte.por_categoria == {}                                             # todavía no entra a la torta
-    despues = tarjetas.tarjetas_del_mes("2026-11", date(2026, 11, 25))
-    assert despues.por_categoria == {base["supermercado"].id: 40_000}                      # ya facturada: aparece por categoría
 
 
 def test_compra_despues_del_corte_se_factura_en_el_periodo_siguiente(tarjeta, base):
@@ -154,13 +135,6 @@ def test_el_pago_antes_del_cierre_aparece_en_proximos_vencimientos(tarjeta, base
     items = [i for i in consultas.proximos_vencimientos(HOY, resumenes_tarjetas=[resumen(tarjeta)]) if "tarjeta" in i["nombre"].lower()]
     assert len(items) == 1
     assert items[0]["monto"] == 90_000 and items[0]["fecha"] == date(2026, 10, 19)   # el día antes del cierre
-
-
-def test_disponible_no_cuenta_dos_veces_una_compra_en_cuotas(tarjeta, base):
-    """Octubre: solo la 1.ª cuota. La 2.ª recién pesa en noviembre, cuando se factura."""
-    antes = disponible()
-    comprar(tarjeta, base, 300_000, cuotas=3, valor_cuota=100_000)
-    assert disponible() == antes - 100_000
 
 
 # --- «Gastado» es dinero que salió; lo comprado con tarjeta queda «por pagar» -------------------------
@@ -317,3 +291,58 @@ def test_fijar_cupo_deja_el_utilizado_que_escribes_y_luego_se_mueve_solo(tarjeta
     assert tarjetas.resumen_cupo(tarjeta)["utilizado_estimado"] == 700_000
     with pytest.raises(ErrorNegocio):
         tarjetas.fijar_cupo(tarjeta, -1, 0)
+
+
+# --- las cuotas son solo informativas -------------------------------------------------------------------
+
+def test_una_compra_en_cuotas_no_toca_disponible_cupo_ni_por_pagar(tarjeta, base):
+    antes = disponible()
+    cupo_antes = tarjetas.resumen_cupo(tarjeta)
+    comprar(tarjeta, base, 300_000, cuotas=3, valor_cuota=100_000, fecha=date(2026, 10, 10))
+    mov = Movimiento.query.one()
+    assert mov.monto == 100_000 and "cuota 1/3" in mov.descripcion         # queda el movimiento, como información
+    assert disponible() == antes                                            # no es dinero que salió ni comprometido
+    assert tarjetas.resumen_cupo(tarjeta) == cupo_antes
+    r = resumen(tarjeta)
+    assert (r.total_contado, r.por_pagar, r.hay_aviso) == (0, 0, False)
+    assert tarjetas.tarjetas_del_mes("2026-10", HOY).por_pagar == 0
+    assert tarjetas.tarjetas_del_mes("2026-11", date(2026, 11, 25)).por_pagar == 0
+
+
+def test_la_seccion_de_cuotas_dice_en_que_meses_se_factura_cada_cuota(tarjeta, base):
+    comprar(tarjeta, base, 300_000, cuotas=3, valor_cuota=100_000, fecha=date(2026, 10, 10), desc="TV")   # cierra el 20/10
+    r = resumen(tarjeta)
+    assert [f.compra.descripcion for f in r.cuotas] == ["TV"]
+    assert (r.cuotas[0].primer_mes, r.cuotas[0].ultimo_mes, r.cuotas[0].facturadas) == ("2026-10", "2026-12", 0)
+    assert [(m["mes"], m["total"]) for m in r.cuotas_por_mes] == [("2026-10", 100_000), ("2026-11", 100_000), ("2026-12", 100_000)]
+
+
+def test_si_compras_despues_del_cierre_la_primera_cuota_cae_en_el_cierre_siguiente(tarjeta, base):
+    comprar(tarjeta, base, 200_000, cuotas=2, valor_cuota=100_000, fecha=date(2026, 10, 21), desc="Notebook")  # después del cierre del 20
+    f = resumen(tarjeta, date(2026, 10, 23)).cuotas[0]
+    assert (f.primer_mes, f.ultimo_mes) == ("2026-11", "2026-12")
+
+
+def test_las_cuotas_ya_facturadas_se_cuentan_y_una_compra_terminada_desaparece(tarjeta, base):
+    comprar(tarjeta, base, 300_000, cuotas=3, valor_cuota=100_000, fecha=date(2026, 8, 10), desc="TV")     # cierres: 20/8, 20/9, 20/10
+    f = resumen(tarjeta, date(2026, 10, 5)).cuotas[0]
+    assert f.facturadas == 2
+    assert resumen(tarjeta, date(2026, 10, 25)).cuotas == []                                                  # ya se facturaron las 3
+
+
+def test_las_cuotas_no_entran_al_cupo_aunque_se_paguen(tarjeta, base):
+    tarjeta.cupo_utilizado_inicial = 500_000
+    db.session.commit()
+    comprar(tarjeta, base, 300_000, cuotas=3, valor_cuota=100_000)
+    assert tarjetas.resumen_cupo(tarjeta)["utilizado_estimado"] == 500_000
+
+
+def test_el_pago_del_estado_cubre_lo_contado_y_el_resto_de_las_cuotas_baja_el_disponible_ese_mes(tarjeta, base):
+    """Pagas al inicio del mes el estado: contado de octubre + 165.000 de cuotas. Lo contado ya estaba descontado."""
+    comprar(tarjeta, base, 100_000, fecha=date(2026, 10, 10))
+    comprar(tarjeta, base, 300_000, cuotas=3, valor_cuota=165_000 // 1, fecha=date(2026, 10, 12))
+    hoy_nov = date(2026, 11, 3)
+    tarjetas.registrar_pago(tarjeta, base["principal"], 265_000, hoy_nov)
+    nov = tarjetas.tarjetas_del_mes("2026-11", hoy_nov)
+    assert (nov.liberado, nov.pagado) == (100_000, 165_000)   # 100.000 ya descontados en octubre; 165.000 son plata nueva de noviembre
+

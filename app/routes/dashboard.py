@@ -17,7 +17,7 @@ def index():
     resumen = consultas.resumen_mes(fecha_hoy)
     inicio, fin = fechas.rango_mes(mes)
     cuentas = Cuenta.query.filter_by(activa=True).all()
-    por_categoria = consultas.gastos_por_categoria(inicio, fecha_hoy, resumen["tarjetas"].por_categoria)
+    por_categoria = consultas.gastos_por_categoria(inicio, fecha_hoy)
     resumenes_tarjetas = [tarjetas.resumen_tarjeta(t, fecha_hoy)
                           for t in TarjetaCredito.query.filter_by(activa=True).order_by(TarjetaCredito.nombre).all()]
     cuentas_resumen = consultas.resumen_cuentas(cuentas)

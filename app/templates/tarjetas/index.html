@@ -78,6 +78,37 @@
     {% endif %}
   </div>
 
+  {# --- compras en cuotas: solo información --- #}
+  <h3>Compras en cuotas <small class="sub">(solo informativo)</small></h3>
+  {% if r.cuotas %}
+  <div class="tabla-scroll">
+  <table class="tabla">
+    <thead><tr><th>Compra</th><th>Cuotas</th><th>Se factura</th><th>Van</th><th></th></tr></thead>
+    <tbody>
+    {% for f in r.cuotas %}
+      <tr>
+        <td>{{ f.compra.fecha|dia_mes }} · {{ f.compra.categoria.icono ~ ' ' if f.compra.categoria }}{{ f.compra.descripcion }}</td>
+        <td>{{ f.compra.num_cuotas }} × {{ f.compra.valor_cuota|clp }}</td>
+        <td>{{ f.primer_mes|mes_nombre }}{% if f.compra.num_cuotas > 1 %} → {{ f.ultimo_mes|mes_nombre }}{% endif %}</td>
+        <td>{{ f.facturadas }} de {{ f.compra.num_cuotas }}</td>
+        <td class="acciones-fila">{{ boton_icono_post(url_for('tarjetas.eliminar_compra', id=f.compra.id), 'eliminar', 'Eliminar compra', 'peligro', '¿Eliminar esta compra en cuotas?') }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <ul class="proyeccion">
+    {% for m in r.cuotas_por_mes %}
+    <li title="{% for d, n, de, monto in m['items'] %}{{ d }} {{ n }}/{{ de }}: {{ monto|clp }}{{ '; ' if not loop.last }}{% endfor %}">
+      <span class="mes-etq">{{ m['mes']|mes_nombre }}</span>
+      <span class="derecha">{{ m['total']|clp }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+    <p class="vacio">Sin compras en cuotas por facturar.</p>
+  {% endif %}
+
   {# --- pagar --- #}
   <h3>Pagar la tarjeta</h3>
   <form method="post" action="{{ url_for('tarjetas.pagar', tarjeta_id=t.id) }}" class="rejilla-form" data-pago

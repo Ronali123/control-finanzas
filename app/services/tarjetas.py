@@ -1,16 +1,14 @@
-"""Tarjetas de crédito: compras (contado y cuotas), avances, pagos y resúmenes. Sin intereses ni estados de cuenta.
+"""Tarjetas de crédito: lo comprado al CONTADO se controla (por pagar antes del cierre); las cuotas son solo informativas.
 
 Usa la base de datos pero no depende de Flask. Los cálculos puros están en tarjetas_calculo.py.
 
-Para qué sirve: avisarte cuánto pagar ANTES del cierre para que lo comprado no se facture (la tarjeta solo tiene su día de cierre).
-
 Cómo se cuenta cada cosa (sin doble conteo):
-- Una compra con tarjeta NO es dinero que salió: queda como «por pagar con tarjeta» (comprometido) y baja el disponible
-  de inmediato. La compra al contado y la 1.ª cuota cuentan en el mes de la compra; las cuotas 2, 3... en el mes en que se facturan.
-- Al pagar la tarjeta, ese monto pasa de «por pagar» a «gastado» y el disponible no cambia. Cada pago cubre solo lo que ya
-  habías registrado cuando pagaste, lo más antiguo primero: lo de meses anteriores ya se descontó entonces. Lo que sobra
-  (p. ej. la deuda que ya tenías antes de usar la app) es plata nueva que sale y sí baja el disponible.
-- Un avance NO es gasto ni ingreso: el dinero entra a una cuenta y sus cuotas son «por pagar» en el mes en que se facturan.
+- Una compra AL CONTADO con tarjeta NO es dinero que salió: queda «por pagar con tarjeta» (comprometido) y baja el disponible
+  de inmediato. Al pagar la tarjeta, ese monto pasa de «por pagar» a «gastado» y el disponible no cambia. Cada pago cubre solo lo
+  que ya habías registrado cuando pagaste, lo más antiguo primero; lo que sobra (p. ej. las cuotas que vienen en el estado de
+  cuenta) es plata nueva que sale y sí baja el disponible de ese mes.
+- Una compra EN CUOTAS es solo informativa: queda registrada con los meses en que se factura cada cuota, pero no cuenta como
+  «por pagar», no mueve el cupo ni baja el disponible; recién pesa cuando la pagas con el pago de la tarjeta.
 """
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -90,7 +88,7 @@ def registrar_compra(tarjeta: TarjetaCredito, fecha: date, descripcion: str, cat
                               categoria_id=categoria.id, tarjeta_id=tarjeta.id, compra_tarjeta_id=compra.id))
     db.session.commit()
     cargos = cargos_de(compra)
-    excede = bool(tarjeta.cupo_total) and cupo_previo["disponible_estimado"] < monto_total
+    excede = num_cuotas == 1 and bool(tarjeta.cupo_total) and cupo_previo["disponible_estimado"] < monto_total
     return ResultadoCompra(compra, cargos[0] if cargos else None, excede)
 
 
@@ -115,6 +113,26 @@ class FilaContado:
 
 
 @dataclass
+class FilaCuotas:
+    """Una compra en cuotas y los meses en que se factura cada cuota (según el día de cierre)."""
+    compra: CompraTarjeta
+    cargos: list                      # [calc.Cargo]: cada cuota con el periodo en que se factura
+    hoy: date
+
+    @property
+    def facturadas(self) -> int:
+        return sum(1 for c in self.cargos if c.periodo.hasta < self.hoy)
+
+    @property
+    def primer_mes(self) -> str:
+        return self.cargos[0].periodo.mes
+
+    @property
+    def ultimo_mes(self) -> str:
+        return self.cargos[-1].periodo.mes
+
+
+@dataclass
 class ResumenTarjeta:
     tarjeta: TarjetaCredito
     cupo: dict
@@ -126,6 +144,8 @@ class ResumenTarjeta:
     total_contado: int = 0
     pagado: int = 0                   # pagos de la tarjeta hechos en el ciclo
     por_pagar: int = 0                # lo que falta pagar de lo contado, antes del cierre
+    cuotas: list = field(default_factory=list)          # compras en cuotas con cuotas por facturar (solo informativo)
+    cuotas_por_mes: list = field(default_factory=list)  # [{mes, total, items}] de los próximos cierres
 
     @property
     def hay_aviso(self) -> bool:
@@ -134,15 +154,15 @@ class ResumenTarjeta:
 
 
 def _cupo_bruto(tarjeta: TarjetaCredito) -> int:
-    suma = lambda tipo: db.session.query(func.sum(CompraTarjeta.monto_total)).filter(
-        CompraTarjeta.tarjeta_id == tarjeta.id, CompraTarjeta.tipo == tipo).scalar() or 0
+    contado = db.session.query(func.sum(CompraTarjeta.monto_total)).filter(
+        CompraTarjeta.tarjeta_id == tarjeta.id, CompraTarjeta.num_cuotas == 1).scalar() or 0
     pagos = db.session.query(func.sum(Movimiento.monto)).filter(
         Movimiento.tarjeta_id == tarjeta.id, Movimiento.tipo == "pago_tarjeta").scalar() or 0
-    return (tarjeta.cupo_utilizado_inicial or 0) + suma("compra") + suma("avance") - pagos
+    return (tarjeta.cupo_utilizado_inicial or 0) + contado - pagos
 
 
 def resumen_cupo(tarjeta: TarjetaCredito, hoy: date | None = None) -> dict:
-    """Cupo total / utilizado / disponible. El utilizado parte de lo que tú escribes y se mueve solo con compras y pagos."""
+    """Cupo total / utilizado / disponible. El utilizado parte de lo que tú escribes y se mueve solo con compras al contado y pagos."""
     utilizado = max(0, _cupo_bruto(tarjeta))
     return {"total": tarjeta.cupo_total, "utilizado_estimado": utilizado, "disponible_estimado": tarjeta.cupo_total - utilizado}
 
@@ -176,9 +196,30 @@ def resumen_tarjeta(tarjeta: TarjetaCredito, hoy: date) -> ResumenTarjeta:
         restante -= usado
         filas.append(FilaContado(c, usado))
     total = sum(c.monto_total for c in compras)
+    cuotas, por_mes = _cuotas_informativas(tarjeta, hoy)
     return ResumenTarjeta(
         tarjeta, cupo, sin_cierre=False, cierre=ciclo.hasta, dias_para_cierre=calc.dias_para(ciclo.hasta, hoy),
-        desde=ciclo.desde, contado=filas, total_contado=total, pagado=pagado, por_pagar=max(0, total - pagado))
+        desde=ciclo.desde, contado=filas, total_contado=total, pagado=pagado, por_pagar=max(0, total - pagado),
+        cuotas=cuotas, cuotas_por_mes=por_mes)
+
+
+def _cuotas_informativas(tarjeta: TarjetaCredito, hoy: date):
+    """Compras en cuotas con alguna cuota todavía por facturar, y el total de cuotas que cae en cada cierre futuro.
+
+    Una cuota se factura en el primer cierre igual o posterior a la compra; las siguientes, en los cierres que vienen."""
+    _, con_cargos = cargos_de_tarjeta(tarjeta, hoy - timedelta(days=100), calc.sumar_meses(hoy, 13))
+    filas, por_mes = [], {}
+    for compra, cargos in con_cargos:
+        if compra.num_cuotas < 2 or not cargos or cargos[-1].periodo.hasta < hoy:
+            continue
+        filas.append(FilaCuotas(compra, cargos, hoy))
+        for c in cargos:
+            if c.periodo.hasta >= hoy:
+                mes = por_mes.setdefault(c.periodo.mes, {"mes": c.periodo.mes, "total": 0, "items": []})
+                mes["total"] += c.monto
+                mes["items"].append((compra.descripcion, c.n, c.de, c.monto))
+    filas.sort(key=lambda f: (f.cargos[0].periodo.hasta, f.compra.id))
+    return filas, sorted(por_mes.values(), key=lambda m: m["mes"])
 
 
 # --- pagos ------------------------------------------------------------------------------------
@@ -198,54 +239,41 @@ def registrar_pago(tarjeta: TarjetaCredito, cuenta: Cuenta, monto: int, fecha: d
 
 @dataclass
 class TarjetasDelMes:
-    """Lo que las tarjetas aportan al disponible de un mes.
+    """Lo que las tarjetas aportan al disponible de un mes (solo lo comprado al contado).
 
-    Comprar con tarjeta NO es dinero que salió: queda como «por pagar con tarjeta» (comprometido) y baja el disponible
+    Comprar al contado con tarjeta NO es dinero que salió: queda como «por pagar con tarjeta» (comprometido) y baja el disponible
     de inmediato. Al pagar la tarjeta ese monto pasa de «por pagar» a «gastado» y el disponible no cambia."""
-    cargos: int = 0               # comprado/facturado con tarjeta en el mes
-    por_pagar: int = 0            # parte de esos cargos que aún no pagas (comprometido)
+    cargos: int = 0               # comprado al contado con tarjeta en el mes
+    por_pagar: int = 0            # parte de eso que aún no pagas (comprometido)
     pagado: int = 0               # pagos de tarjeta que pesan este mes: pasan de «por pagar» a «gastado»
-    liberado: int = 0             # pagos de deudas de meses anteriores (ya se descontaron cuando se compró)
-    por_categoria: dict = field(default_factory=dict)  # cuotas ya facturadas por categoría (para la torta)
+    liberado: int = 0             # pagos de compras de meses anteriores (ya se descontaron cuando se compraron)
 
 
 def cargos_y_pagos(tarjeta: TarjetaCredito, hoy: date):
-    """(cargos, pagos, cargos_por_compra) de una tarjeta, como hechos con fecha y orden.
+    """(cargos, pagos) de una tarjeta, como hechos (fecha, orden, monto).
 
-    Cargos = gastos con la tarjeta ya registrados (compra al contado, 1.ª cuota) el día en que ocurrieron + cuotas 2, 3... y
-    cuotas de avances, el día del cierre en que se facturan; cada uno lleva además el cierre de su periodo."""
-    periodos, con_cargos = cargos_de_tarjeta(tarjeta, hoy - timedelta(days=40), calc.sumar_meses(hoy, 2))
-    cierre_de = lambda f: next((p.hasta for p in periodos if p.hasta >= f), f)
-    cargos: list[tuple] = [(m.fecha, m.id, m.monto, cierre_de(m.fecha))
-                           for m in Movimiento.query.filter_by(tarjeta_id=tarjeta.id, tipo="gasto").all()]
-    for compra, lista in con_cargos:
-        for c in lista:
-            if compra.tipo == "avance" or c.n >= 2:
-                cargos.append((c.periodo.hasta, 0, c.monto, c.periodo.hasta))
+    Cargos = gastos al contado con la tarjeta, el día en que ocurrieron. Las compras en cuotas no son cargos: son informativas."""
+    cargos: list[calc.Hecho] = [
+        (m.fecha, m.id, m.monto)
+        for m in (Movimiento.query.outerjoin(CompraTarjeta, CompraTarjeta.id == Movimiento.compra_tarjeta_id)
+                  .filter(Movimiento.tarjeta_id == tarjeta.id, Movimiento.tipo == "gasto",
+                          db.or_(CompraTarjeta.id.is_(None), CompraTarjeta.num_cuotas == 1)).all())]
     pagos: list[calc.Hecho] = [(m.fecha, m.id, m.monto)
                                for m in Movimiento.query.filter_by(tarjeta_id=tarjeta.id, tipo="pago_tarjeta").all()]
-    return cargos, pagos, con_cargos
+    return cargos, pagos
 
 
 def tarjetas_del_mes(mes: str, hoy: date) -> TarjetasDelMes:
     resultado = TarjetasDelMes()
     for tarjeta in TarjetaCredito.query.filter_by(activa=True).all():
-        cargos, pagos, con_cargos = cargos_y_pagos(tarjeta, hoy)
-        # Un pago cubre lo que ya habías registrado (lo más antiguo primero); lo que sobra, por ejemplo la deuda que ya
-        # tenías antes de usar la app, es plata nueva que sale y sí baja el disponible.
-        a = calc.aplicar_pagos([c[:3] for c in cargos], pagos, mes)
+        cargos, pagos = cargos_y_pagos(tarjeta, hoy)
+        # Un pago cubre lo que ya habías registrado (lo más antiguo primero); lo que sobra, por ejemplo las cuotas del estado
+        # de cuenta, es plata nueva que sale y sí baja el disponible.
+        a = calc.aplicar_pagos(cargos, pagos, mes)
         resultado.cargos += a.cargos
         resultado.por_pagar += a.por_pagar
         resultado.pagado += a.gastado
         resultado.liberado += a.liberado
-        # torta por categoría: las cuotas 2, 3... ya facturadas este mes (el resto ya está como movimiento)
-        for compra, lista in con_cargos:
-            if compra.tipo == "avance":
-                continue
-            for c in lista:
-                if c.n >= 2 and c.periodo.mes == mes and c.periodo.hasta <= hoy:
-                    if compra.categoria_id and c.monto:
-                        resultado.por_categoria[compra.categoria_id] = resultado.por_categoria.get(compra.categoria_id, 0) + c.monto
     return resultado
 
 
