@@ -49,7 +49,7 @@
     <tbody>
     {% for m in movimientos %}
       <tr>
-        <td>{{ m.fecha|dia_mes }}</td>
+        <td>{{ m.fecha|dia_mes }}{% if m.mes_asignado != m.fecha.strftime('%Y-%m') %}<br><small class="sub">cuenta para {{ m.mes_asignado|mes_nombre }}</small>{% endif %}</td>
         <td>{{ m.descripcion }}{% if m.notas %}<br><small class="sub">{{ m.notas }}</small>{% endif %}
           <br><small class="sub solo-movil">{{ m.categoria.icono ~ ' ' ~ m.categoria.nombre if m.categoria else m.etiqueta_tipo }} · {% if m.tipo == 'pago_tarjeta' %}{{ m.cuenta.nombre }} → {{ m.tarjeta.nombre }}{% elif m.tipo == 'avance' %}{{ m.tarjeta.nombre }} → {{ m.cuenta.nombre }}{% elif m.tarjeta and not m.cuenta %}Tarjeta {{ m.tarjeta.nombre }}{% else %}{{ m.cuenta.nombre if m.cuenta }}{{ ' → ' ~ m.cuenta_destino.nombre if m.cuenta_destino }}{% endif %}</small></td>
         <td class="no-movil">{% if m.categoria %}<span class="punto" style="background: {{ m.categoria.color }}"></span>{{ m.categoria.icono }} {{ m.categoria.nombre }}{% else %}<span class="sub">{{ m.etiqueta_tipo }}</span>{% endif %}</td>

@@ -58,6 +58,18 @@ Las acciones de cada registro (editar, eliminar, pagar, deshacer, reactivar) son
 - **Semáforo del mes** (dashboard y Presupuesto): % del presupuesto ya gastado vs. % de días transcurridos; verde si vas por
   debajo o igual, amarillo hasta +10 puntos, rojo sobre eso. Solo mide las categorías que tienen presupuesto.
 
+## Mes que afecta (el mes no tiene que ser el del calendario)
+
+Cada movimiento (gasto, ingreso, transferencia, pago de tarjeta) tiene su **fecha** real y el **mes que afecta**. Por defecto es el
+mes de la fecha, pero puedes cambiarlo: el sueldo del 25/10 que paga noviembre se marca con «Mes que afecta» = noviembre.
+
+- Al marcar un ingreso como recibido en el Dashboard eliges la fecha y el mes que afecta (desde el día 20 se sugiere el mes siguiente).
+- Un gasto programado pertenece al mes de su instancia: pagarlo en octubre no lo cambia de mes.
+- Movimientos, Presupuesto y Dashboard muestran **todo lo que pertenece al mes elegido**, aunque ocurriera en otro mes del calendario.
+- El Dashboard abre en el **mes activo**: el de hoy, o uno posterior si ya recibiste un ingreso que lo paga. Con ◀ ▶ navegas entre meses.
+  El «disponible por día» solo se calcula para el mes activo.
+- Los gastos programados se generan para el mes en curso, el mes activo y el siguiente.
+
 ## Tarjetas de crédito: cómo funciona
 
 La idea es comprar con la tarjeta y **pagar lo contado antes del cierre**, para que no se facture y no pagues intereses.

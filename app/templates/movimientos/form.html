@@ -22,6 +22,10 @@
       <input type="date" name="fecha" value="{{ valores.get('fecha', '') }}" required>
     </label>
     <label class="campo">
+      <span class="etiqueta">Mes que afecta *</span>
+      <input type="month" name="mes" value="{{ valores.get('mes', '') }}" data-mes-afecta="{{ 'ingreso' if valores.get('tipo') == 'ingreso' }}" required>
+    </label>
+    <label class="campo">
       <span class="etiqueta">Monto *</span>
       <input type="text" inputmode="numeric" data-miles name="monto" value="{{ valores.get('monto')|miles if valores.get('monto') is integer else valores.get('monto', '') }}" placeholder="$0" autocomplete="off" required>
     </label>
@@ -64,6 +68,7 @@
     </label>
   </div>
   <p class="ayuda" data-solo="transferencia">Las transferencias mueven dinero entre tus cuentas: no son gasto ni ingreso.</p>
+  <p class="ayuda">«Fecha» es cuándo ocurrió; «Mes que afecta» es a qué mes pertenece (p. ej. el sueldo del 25/10 que paga noviembre). El mes se actualiza solo con la fecha hasta que lo cambies.</p>
   <p class="ayuda" data-solo="gasto">Un gasto no puede tener fecha futura; para pagos futuros usa Gastos programados.</p>
 
   <div class="acciones-form">

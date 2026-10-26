@@ -76,6 +76,11 @@ def generar_instancias(mes: str) -> int:
     return creadas
 
 
+def mes_generable(mes: str, hoy: date, activo: str) -> bool:
+    """Solo se generan instancias para el mes en curso, el mes activo (el que ya tiene sueldo) y el siguiente."""
+    return mes == fechas.mes_clave(hoy) or activo <= mes <= fechas.mes_despues(activo)
+
+
 # --- pago -------------------------------------------------------------------------------------
 
 def pagar_instancia(inst: InstanciaGastoProgramado, monto_real: int, fecha: date, cuenta_id: int) -> Movimiento:
@@ -85,7 +90,7 @@ def pagar_instancia(inst: InstanciaGastoProgramado, monto_real: int, fecha: date
     gp = inst.gasto_programado
     mov = Movimiento(
         fecha=fecha, monto=monto_real, descripcion=gp.nombre, tipo="gasto",
-        categoria_id=gp.categoria_id, cuenta_id=cuenta_id,
+        categoria_id=gp.categoria_id, cuenta_id=cuenta_id, mes=inst.mes,  # pertenece al mes de la instancia, se pague cuando se pague
     )
     db.session.add(mov)
     db.session.flush()
@@ -125,10 +130,11 @@ def instancia_de_movimiento(movimiento_id: int) -> InstanciaGastoProgramado | No
     return InstanciaGastoProgramado.query.filter_by(movimiento_id=movimiento_id).first()
 
 
-def registrar_ingreso_recibido(ip: IngresoProgramado, monto: int, fecha: date, cuenta_id: int) -> Movimiento:
+def registrar_ingreso_recibido(ip: IngresoProgramado, monto: int, fecha: date, cuenta_id: int,
+                               mes: str | None = None) -> Movimiento:
     mov = Movimiento(
         fecha=fecha, monto=monto, descripcion=ip.nombre, tipo="ingreso",
-        categoria_id=ip.categoria_id, cuenta_id=cuenta_id, ingreso_programado_id=ip.id,
+        categoria_id=ip.categoria_id, cuenta_id=cuenta_id, ingreso_programado_id=ip.id, mes=mes,
     )
     db.session.add(mov)
     db.session.commit()

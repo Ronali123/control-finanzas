@@ -59,9 +59,9 @@ def pagar(tarjeta_id: int):
         fecha_pago = v.fecha(f.get("fecha") or hoy().isoformat(), "Fecha de pago")
         if fecha_pago > hoy():
             raise ErrorValidacion("Fecha de pago: no puede ser futura.")
-        mes_pago = fechas.mes_clave(fecha_pago)
+        mes_pago = v.mes(f.get("mes"), fechas.mes_clave(fecha_pago))
         antes = tarjetas.tarjetas_del_mes(mes_pago, hoy())
-        mov = tarjetas.registrar_pago(tarjeta, cuenta, v.monto(f.get("monto"), "Monto"), fecha_pago)
+        mov = tarjetas.registrar_pago(tarjeta, cuenta, v.monto(f.get("monto"), "Monto"), fecha_pago, mes_pago)
         despues = tarjetas.tarjetas_del_mes(mes_pago, hoy())
         flash(f"Pago de {clp(mov.monto)} registrado desde {cuenta.nombre}.", "ok")
         for aviso in tarjetas.explicar_pago(antes, despues):

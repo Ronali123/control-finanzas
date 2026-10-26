@@ -121,13 +121,20 @@ def _mes_de(f: date) -> str:
     return f"{f.year:04d}-{f.month:02d}"
 
 
-def aplicar_pagos(cargos: list[Hecho], pagos: list[Hecho], mes_objetivo: str) -> AplicacionPagos:
+def aplicar_pagos(cargos: list[Hecho], pagos: list[Hecho], mes_objetivo: str,
+                  meses: dict | None = None) -> AplicacionPagos:
     """Aplica los pagos de la tarjeta, en el orden en que ocurrieron, a lo más antiguo primero.
 
     Cada pago solo cubre cargos que ya existían cuando se hizo (misma fecha y orden anterior). Lo que no cubre nada
     registrado es «exceso»: plata nueva que sale (por ejemplo, pagar una deuda que ya tenías antes de usar la app).
     Así un pago nunca se cuenta dos veces: lo de meses anteriores ya se descontó cuando se compró.
+    `meses` (opcional) dice a qué mes afecta cada hecho, por (fecha, orden); sin dato, el mes de su fecha.
     """
+    meses = meses or {}
+
+    def mes_de(fecha, orden):
+        return meses.get((fecha, orden)) or _mes_de(fecha)
+
     pendientes = [[f, o, m] for f, o, m in sorted(cargos)]
     pagado_mes = liberado = exceso = 0
     for fecha, orden, monto in sorted(pagos):
@@ -140,13 +147,13 @@ def aplicar_pagos(cargos: list[Hecho], pagos: list[Hecho], mes_objetivo: str) ->
             usado = min(resto, c[2])
             c[2] -= usado
             resto -= usado
-            if _mes_de(fecha) == mes_objetivo:
-                if _mes_de(c[0]) == mes_objetivo:
+            if mes_de(fecha, orden) == mes_objetivo:
+                if mes_de(c[0], c[1]) == mes_objetivo:
                     pagado_mes += usado
-                elif _mes_de(c[0]) < mes_objetivo:
+                elif mes_de(c[0], c[1]) < mes_objetivo:
                     liberado += usado
-        if resto and _mes_de(fecha) == mes_objetivo:
+        if resto and mes_de(fecha, orden) == mes_objetivo:
             exceso += resto
-    del_mes = [c for c in pendientes if _mes_de(c[0]) == mes_objetivo]
-    cargos_mes = sum(m for f, o, m in cargos if _mes_de(f) == mes_objetivo)
+    del_mes = [c for c in pendientes if mes_de(c[0], c[1]) == mes_objetivo]
+    cargos_mes = sum(m for f, o, m in cargos if mes_de(f, o) == mes_objetivo)
     return AplicacionPagos(cargos_mes, pagado_mes, liberado, exceso, sum(c[2] for c in del_mes))

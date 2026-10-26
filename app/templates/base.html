@@ -59,6 +59,10 @@
         <span class="etiqueta">Fecha</span>
         <input type="date" name="fecha" value="{{ hoy.isoformat() }}" max="{{ hoy.isoformat() }}" required>
       </label>
+      <label class="campo">
+        <span class="etiqueta">Mes que afecta</span>
+        <input type="month" name="mes" value="{{ mes_activo }}" data-mes-afecta required>
+      </label>
       <div class="acciones-form">
         <button type="button" class="btn secundario" id="cerrar-rapido">Cancelar</button>
         <button class="btn primario">Guardar gasto</button>
@@ -68,6 +72,7 @@
   </dialog>
 
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/mes_afecta.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

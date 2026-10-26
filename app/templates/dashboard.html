@@ -4,8 +4,14 @@
 
 {% block contenido %}
 <div class="encabezado-pagina">
-  <h1>{{ mes|mes_nombre }}</h1>
-  <p class="sub">Hoy es {{ hoy|fecha_corta }} · próximo ingreso el {{ e.proximo_ingreso|fecha_corta }}</p>
+  <div class="selector-mes">
+    <a class="btn secundario chico" href="{{ url_for('dashboard.index', mes=mes_anterior) }}" aria-label="Mes anterior">◀</a>
+    <h1>{{ mes|mes_nombre }}</h1>
+    <a class="btn secundario chico" href="{{ url_for('dashboard.index', mes=mes_siguiente) }}" aria-label="Mes siguiente">▶</a>
+    {% if mes != mes_activo %}<a class="btn chico" href="{{ url_for('dashboard.index') }}">Volver a {{ mes_activo|mes_nombre }}</a>{% endif %}
+  </div>
+  <p class="sub">Hoy es {{ hoy|fecha_corta }} · próximo ingreso el {{ e.proximo_ingreso|fecha_corta }}
+    {% if mes != mes_activo %}· <strong>estás viendo {{ 'un mes pasado' if mes < mes_activo else 'un mes futuro' }}</strong>{% endif %}</p>
 </div>
 
 <section class="heroes" aria-label="Disponible">
@@ -14,11 +20,19 @@
     <p class="cifra">{{ r.disponible_real|clp }}</p>
     <p class="ayuda">Lo que aún puedes gastar este mes sin comprometer tus pagos ni tu ahorro.</p>
   </article>
+  {% if mes == mes_activo %}
   <article class="hero {{ 'malo' if r.disponible_por_dia < 0 else 'bueno' }}">
     <h2>Disponible por día</h2>
     <p class="cifra">{{ r.disponible_por_dia|clp }}</p>
     <p class="ayuda">Durante {{ r.dias_restantes }} día{{ '' if r.dias_restantes == 1 else 's' }}, hasta el día anterior a tu próximo ingreso.</p>
   </article>
+  {% else %}
+  <article class="hero">
+    <h2>Disponible por día</h2>
+    <p class="cifra">—</p>
+    <p class="ayuda">Solo se calcula para el mes en curso ({{ mes_activo|mes_nombre }}).</p>
+  </article>
+  {% endif %}
 </section>
 
 <section class="panel semaforo {{ semaforo.color if semaforo else '' }}" aria-label="Semáforo del mes">
@@ -69,7 +83,8 @@
       </div>
       <form method="post" action="{{ url_for('movimientos.recibir_ingreso', id=ip.id) }}" class="en-linea formulario-chico">
         <input type="text" inputmode="numeric" data-miles name="monto" value="{{ ip.monto|miles }}" aria-label="Monto recibido" required>
-        <input type="hidden" name="fecha" value="{{ hoy.isoformat() }}">
+        <input type="date" name="fecha" value="{{ hoy.isoformat() }}" aria-label="Fecha en que lo recibiste" required>
+        <label class="mes-afecta">Afecta a <input type="month" name="mes" value="{{ mes }}" data-mes-afecta="ingreso" aria-label="Mes que afecta" required></label>
         <input type="hidden" name="cuenta_id" value="{{ ip.cuenta_id }}">
         <button class="btn-icono primario" title="Marcar como recibido" aria-label="Marcar como recibido">{{ icono('pagar') }}</button>
       </form>

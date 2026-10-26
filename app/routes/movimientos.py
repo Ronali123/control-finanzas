@@ -4,7 +4,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from ..db import db
 from ..models import Categoria, CompraTarjeta, Cuenta, IngresoProgramado, Movimiento, TarjetaCredito
 from ..reloj import hoy
-from ..services import fechas, programados, tarjetas, validacion as v
+from ..services import consultas, fechas, programados, tarjetas, validacion as v
 from ..services.programados import ErrorNegocio
 from ..services.validacion import ErrorValidacion
 
@@ -41,7 +41,8 @@ def leer_formulario(form, existente: Movimiento | None = None) -> dict:
     if tipo == "gasto" and fecha > hoy():
         raise ErrorValidacion("Fecha: un gasto no puede ser futuro. Para pagos futuros usa Gastos programados.")
     datos = {
-        "tipo": tipo, "fecha": fecha, "monto": v.monto(form.get("monto"), "Monto"),
+        "tipo": tipo, "fecha": fecha, "mes": v.mes(form.get("mes"), fechas.mes_clave(fecha)),
+        "monto": v.monto(form.get("monto"), "Monto"),
         "notas": v.opcional(form.get("notas"), "Notas", 500),
         "etiquetas": v.opcional(form.get("etiquetas"), "Etiquetas", 200),
         "categoria_id": None, "cuenta_destino_id": None,
@@ -85,7 +86,7 @@ def _leer_compra_con_tarjeta(form, datos: dict, existente) -> dict:
     categoria = _categoria(form.get("categoria_id"), "gasto")
     descripcion = v.opcional(form.get("descripcion"), "Descripción", 200) or categoria.nombre
     return {"tarjeta": tarjeta, "fecha": datos["fecha"], "descripcion": descripcion, "categoria": categoria,
-            "monto_total": datos["monto"], "num_cuotas": cuotas, "valor_cuota": valor_cuota}
+            "monto_total": datos["monto"], "num_cuotas": cuotas, "valor_cuota": valor_cuota, "mes": datos["mes"]}
 
 
 def _guardar(datos: dict, texto: str) -> None:
@@ -115,13 +116,15 @@ def _valores_formulario(m: Movimiento | None) -> dict:
     if m is None:
         # en una transferencia nueva, el destino sugerido es la primera cuenta que no sea la principal
         otra = Cuenta.query.filter(Cuenta.activa.is_(True), Cuenta.tipo != "principal").order_by(Cuenta.tipo, Cuenta.nombre).first()
-        valores = {"tipo": request.args.get("tipo", "gasto"), "fecha": hoy().isoformat(),
+        tipo = request.args.get("tipo", "gasto")
+        valores = {"tipo": tipo, "fecha": hoy().isoformat(),
+                   "mes": fechas.mes_sugerido_ingreso(hoy()) if tipo == "ingreso" else fechas.mes_clave(hoy()),
                    "cuenta_destino_id": otra.id if otra else ""}
         if request.args.get("monto", "").isdigit():  # p. ej. desde Tarjetas: «transferir lo que falta»
             valores["monto"] = int(request.args["monto"])
         return valores
     return {
-        "tipo": m.tipo, "fecha": m.fecha.isoformat(), "monto": m.monto, "descripcion": m.descripcion,
+        "tipo": m.tipo, "fecha": m.fecha.isoformat(), "mes": m.mes_asignado, "monto": m.monto, "descripcion": m.descripcion,
         "categoria_id": m.categoria_id, "cuenta_id": m.cuenta_id, "cuenta_destino_id": m.cuenta_destino_id,
         "notas": m.notas or "", "etiquetas": m.etiquetas or "",
     }
@@ -129,13 +132,12 @@ def _valores_formulario(m: Movimiento | None) -> dict:
 
 @bp.route("/")
 def lista():
-    mes = request.args.get("mes") or fechas.mes_clave(hoy())
+    mes = request.args.get("mes") or consultas.mes_activo(hoy())
     try:
-        inicio, fin = fechas.rango_mes(mes)
+        fechas.rango_mes(mes)
     except ValueError:
         mes = fechas.mes_clave(hoy())
-        inicio, fin = fechas.rango_mes(mes)
-    consulta = Movimiento.query.filter(Movimiento.fecha >= inicio, Movimiento.fecha <= fin)
+    consulta = Movimiento.query.filter(Movimiento.mes == mes)  # todo lo que pertenece al mes, se haya hecho cuando se haya hecho
     filtros = {"categoria": request.args.get("categoria", ""), "cuenta": request.args.get("cuenta", ""),
                "tipo": request.args.get("tipo", "")}
     if filtros["categoria"].isdigit():
@@ -231,9 +233,10 @@ def recibir_ingreso(id: int):
     ip = db.get_or_404(IngresoProgramado, id)
     try:
         cuenta = _cuenta_activa(request.form.get("cuenta_id") or ip.cuenta_id, "Cuenta")
+        fecha = v.fecha(request.form.get("fecha") or hoy().isoformat())
         programados.registrar_ingreso_recibido(
-            ip, v.monto(request.form.get("monto") or ip.monto, "Monto"),
-            v.fecha(request.form.get("fecha") or hoy().isoformat()), cuenta.id)
+            ip, v.monto(request.form.get("monto") or ip.monto, "Monto"), fecha, cuenta.id,
+            v.mes(request.form.get("mes"), fechas.mes_clave(fecha)))
         flash(f"Ingreso «{ip.nombre}» registrado como recibido.", "ok")
     except ErrorValidacion as error:
         flash(str(error), "error")

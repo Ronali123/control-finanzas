@@ -17,12 +17,20 @@ def _suma(consulta) -> int:
     return consulta.scalar() or 0
 
 
-def resumen_mes(hoy: date) -> dict:
-    """Entradas y resultado del disponible real y por día para el mes de `hoy`."""
-    mes = fechas.mes_clave(hoy)
-    inicio, fin = fechas.rango_mes(mes)
+def mes_activo(hoy: date) -> str:
+    """Mes con el que trabajas ahora: el de hoy, o uno posterior si ya recibiste un ingreso que lo paga
+    (p. ej. el sueldo del 25/10 asignado a noviembre)."""
+    ultimo = db.session.query(func.max(Movimiento.mes)).filter(
+        Movimiento.tipo == "ingreso", Movimiento.fecha <= hoy).scalar()
+    return max(fechas.mes_clave(hoy), ultimo or "")
+
+
+def resumen_mes(hoy: date, mes: str | None = None) -> dict:
+    """Entradas y resultado del disponible real y por día del mes `mes` (por defecto el de `hoy`).
+    Un movimiento cuenta en el mes al que pertenece (`Movimiento.mes`), no necesariamente el de su fecha."""
+    mes = mes or fechas.mes_clave(hoy)
     ingresos = db.session.query(func.sum(Movimiento.monto)).filter(
-        Movimiento.tipo == "ingreso", Movimiento.fecha >= inicio, Movimiento.fecha <= fin)
+        Movimiento.tipo == "ingreso", Movimiento.mes == mes)
     recibidos = _suma(ingresos.filter(Movimiento.fecha <= hoy))
     registrados_a_futuro = _suma(ingresos.filter(Movimiento.fecha > hoy))
 
@@ -30,7 +38,7 @@ def resumen_mes(hoy: date) -> dict:
     pendientes_de_recibir = []
     for ip in activos:
         ya_recibido = Movimiento.query.filter(
-            Movimiento.ingreso_programado_id == ip.id, Movimiento.fecha >= inicio, Movimiento.fecha <= fin).first()
+            Movimiento.ingreso_programado_id == ip.id, Movimiento.mes == mes).first()
         if ya_recibido is None:
             pendientes_de_recibir.append(ip)
     esperados = registrados_a_futuro + sum(ip.monto for ip in pendientes_de_recibir)
@@ -39,7 +47,7 @@ def resumen_mes(hoy: date) -> dict:
     # queda «por pagar con tarjeta» dentro de lo comprometido y pasa a gastado recién cuando pagas la tarjeta.
     tarjetas_mes = tarjetas.tarjetas_del_mes(mes, hoy)
     gastado = tarjetas_mes.pagado + _suma(db.session.query(func.sum(Movimiento.monto)).filter(
-        Movimiento.tipo == "gasto", Movimiento.tarjeta_id.is_(None), Movimiento.fecha >= inicio, Movimiento.fecha <= hoy))
+        Movimiento.tipo == "gasto", Movimiento.tarjeta_id.is_(None), Movimiento.mes == mes, Movimiento.fecha <= hoy))
     comprometido = tarjetas_mes.por_pagar + _suma(db.session.query(func.sum(InstanciaGastoProgramado.monto_estimado)).filter(
         InstanciaGastoProgramado.mes == mes, InstanciaGastoProgramado.estado == "pendiente"))
 
@@ -53,16 +61,28 @@ def resumen_mes(hoy: date) -> dict:
         "mes": mes, "entrada": entrada, "resultado": resultado, "tarjetas": tarjetas_mes,
         "ingresos_por_recibir": pendientes_de_recibir,
         "fecha_ingreso_esperado": {
-            ip.id: ip.fecha_en(hoy.year, hoy.month) for ip in pendientes_de_recibir},
+            ip.id: ip.fecha_en(*fechas.partir_mes(mes)) for ip in pendientes_de_recibir},
     }
 
 
+def gastos_del_mes(mes: str, hasta: date | None = None) -> list[dict]:
+    """Gasto por categoría de lo que pertenece a `mes` (y, si se indica, ocurrido hasta esa fecha)."""
+    filtros = [Movimiento.mes == mes]
+    if hasta is not None:
+        filtros.append(Movimiento.fecha <= hasta)
+    return _por_categoria(filtros)
+
+
 def gastos_por_categoria(inicio: date, fin: date, extra: dict | None = None) -> list[dict]:
-    """Gasto por categoría del rango. `extra` suma montos por categoria_id (cuotas de tarjeta ya facturadas)."""
+    """Gasto por categoría de un rango de fechas. `extra` suma montos por categoria_id (cuotas ya facturadas)."""
+    return _por_categoria([Movimiento.fecha >= inicio, Movimiento.fecha <= fin], extra)
+
+
+def _por_categoria(filtros: list, extra: dict | None = None) -> list[dict]:
     filas = (
         db.session.query(Categoria.id, Categoria.nombre, Categoria.color, Categoria.icono, func.sum(Movimiento.monto))
         .join(Categoria, Categoria.id == Movimiento.categoria_id, isouter=True)
-        .filter(Movimiento.tipo == "gasto", Movimiento.fecha >= inicio, Movimiento.fecha <= fin)
+        .filter(Movimiento.tipo == "gasto", *filtros)
         .group_by(Movimiento.categoria_id)
         .all()
     )
@@ -81,20 +101,21 @@ def gastos_por_categoria(inicio: date, fin: date, extra: dict | None = None) -> 
     return sorted(datos, key=lambda d: d["total"], reverse=True)
 
 
-def proximos_vencimientos(hoy: date, dias: int = 10, resumenes_tarjetas=()) -> list[dict]:
+def proximos_vencimientos(hoy: date, dias: int = 10, resumenes_tarjetas=(), mes_activo: str | None = None) -> list[dict]:
     """Instancias pendientes del mes que vencen dentro de `dias` (incluye vencidas) y, cerca de fin de
     mes, las del mes siguiente que aún no se generaron."""
     limite = hoy + timedelta(days=dias)
-    mes = fechas.mes_clave(hoy)
+    mes = mes_activo or fechas.mes_clave(hoy)
     items = []
-    pendientes = InstanciaGastoProgramado.query.filter_by(mes=mes, estado="pendiente").all()
+    pendientes = (InstanciaGastoProgramado.query.filter(InstanciaGastoProgramado.estado == "pendiente")
+                  .filter(InstanciaGastoProgramado.mes.in_({mes, fechas.mes_clave(hoy)})).all())
     for inst in pendientes:
         venc = inst.fecha_vencimiento
         if venc <= limite:
             items.append({"nombre": inst.gasto_programado.nombre, "fecha": venc, "monto": inst.monto_estimado,
                           "vencido": venc < hoy, "instancia_id": inst.id})
-    año_sig, mes_sig = fechas.mes_siguiente(hoy.year, hoy.month)
-    clave_sig = f"{año_sig:04d}-{mes_sig:02d}"
+    clave_sig = fechas.mes_despues(mes)
+    año_sig, mes_sig = fechas.partir_mes(clave_sig)
     valor_uf = ajustes.valor_uf()
     pendientes_ids = {i.gasto_programado_id for i in pendientes}
     for gp in GastoProgramado.query.filter_by(activo=True).all():

@@ -48,6 +48,18 @@ def fecha(texto, campo: str = "Fecha") -> date:
         raise ErrorValidacion(f"{campo}: fecha inválida.")
 
 
+def mes(texto, por_defecto: str, campo: str = "Mes que afecta") -> str:
+    """'YYYY-MM'. Vacío = `por_defecto`."""
+    valor = (texto or "").strip()
+    if not valor:
+        return por_defecto
+    try:
+        date.fromisoformat(valor + "-01")
+    except ValueError:
+        raise ErrorValidacion(f"{campo}: mes inválido.")
+    return valor
+
+
 def dia_del_mes(texto, campo: str = "Día") -> int:
     try:
         valor = int((texto or "").strip())

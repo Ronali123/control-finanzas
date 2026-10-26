@@ -4,7 +4,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from ..db import db
 from ..models import Categoria, Cuenta, GastoProgramado, InstanciaGastoProgramado, TIPOS_GASTO_PROGRAMADO
 from ..reloj import hoy
-from ..services import ajustes, fechas, programados, validacion as v
+from ..services import ajustes, consultas, fechas, programados, validacion as v
 from ..services.validacion import ErrorValidacion
 
 bp = Blueprint("programados", __name__, url_prefix="/programados")
@@ -33,13 +33,14 @@ def _leer(form, existente: GastoProgramado | None = None) -> dict:
 
 @bp.route("/")
 def lista():
-    mes = request.args.get("mes") or fechas.mes_clave(hoy())
+    activo = consultas.mes_activo(hoy())
+    mes = request.args.get("mes") or activo
     try:
         fechas.rango_mes(mes)
     except ValueError:
-        mes = fechas.mes_clave(hoy())
-    if mes == fechas.mes_clave(hoy()):
-        programados.generar_instancias(mes)  # solo se generan para el mes en curso
+        mes = activo
+    if programados.mes_generable(mes, hoy(), activo):
+        programados.generar_instancias(mes)
     instancias = (InstanciaGastoProgramado.query.filter_by(mes=mes).all())
     instancias.sort(key=lambda i: (i.estado == "pagado", i.fecha_vencimiento))
     pendiente = sum(i.monto_estimado for i in instancias if i.estado == "pendiente")
@@ -57,7 +58,7 @@ def nuevo():
     try:
         db.session.add(GastoProgramado(**_leer(request.form)))
         db.session.commit()
-        programados.generar_instancias(fechas.mes_clave(hoy()))
+        programados.generar_instancias(consultas.mes_activo(hoy()))
         flash("Gasto creado. Ya aparece como pendiente este mes.", "ok")
     except ErrorValidacion as error:
         flash(str(error), "error")

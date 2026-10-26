@@ -73,7 +73,7 @@ def _validar_cuotas(monto_total: int, num_cuotas: int, valor_cuota: int) -> int:
 
 
 def registrar_compra(tarjeta: TarjetaCredito, fecha: date, descripcion: str, categoria: Categoria, monto_total: int,
-                     num_cuotas: int = 1, valor_cuota: int = 0) -> ResultadoCompra:
+                     num_cuotas: int = 1, valor_cuota: int = 0, mes: str | None = None) -> ResultadoCompra:
     """Registra una compra con tarjeta: contado (num_cuotas=1) o en cuotas. Crea el gasto de hoy (contado o primera cuota)."""
     valor_cuota = _validar_cuotas(monto_total, num_cuotas, valor_cuota)
     cupo_previo = resumen_cupo(tarjeta)
@@ -85,7 +85,7 @@ def registrar_compra(tarjeta: TarjetaCredito, fecha: date, descripcion: str, cat
     monto_1 = monto_total if num_cuotas == 1 else valor_cuota
     texto = descripcion if num_cuotas == 1 else f"{descripcion} (cuota 1/{num_cuotas})"
     db.session.add(Movimiento(fecha=fecha, monto=monto_1, descripcion=texto, tipo="gasto",
-                              categoria_id=categoria.id, tarjeta_id=tarjeta.id, compra_tarjeta_id=compra.id))
+                              categoria_id=categoria.id, tarjeta_id=tarjeta.id, compra_tarjeta_id=compra.id, mes=mes))
     db.session.commit()
     cargos = cargos_de(compra)
     excede = num_cuotas == 1 and bool(tarjeta.cupo_total) and cupo_previo["disponible_estimado"] < monto_total
@@ -224,12 +224,12 @@ def _cuotas_informativas(tarjeta: TarjetaCredito, hoy: date):
 
 # --- pagos ------------------------------------------------------------------------------------
 
-def registrar_pago(tarjeta: TarjetaCredito, cuenta: Cuenta, monto: int, fecha: date) -> Movimiento:
+def registrar_pago(tarjeta: TarjetaCredito, cuenta: Cuenta, monto: int, fecha: date, mes: str | None = None) -> Movimiento:
     """Pago de la tarjeta («Pago tarjeta de crédito») desde una cuenta: baja el saldo de la cuenta y la deuda."""
     if monto <= 0:
         raise ErrorNegocio("El monto debe ser mayor a 0.")
     mov = Movimiento(fecha=fecha, monto=monto, descripcion=f"Pago tarjeta {tarjeta.nombre}", tipo="pago_tarjeta",
-                     cuenta_id=cuenta.id, tarjeta_id=tarjeta.id)
+                     cuenta_id=cuenta.id, tarjeta_id=tarjeta.id, mes=mes)
     db.session.add(mov)
     db.session.commit()
     return mov
@@ -275,7 +275,9 @@ def tarjetas_del_mes(mes: str, hoy: date) -> TarjetasDelMes:
         cargos, pagos = cargos_y_pagos(tarjeta, hoy)
         # Un pago cubre lo que ya habías registrado (lo más antiguo primero); lo que sobra, por ejemplo las cuotas del estado
         # de cuenta, es plata nueva que sale y sí baja el disponible.
-        a = calc.aplicar_pagos(cargos, pagos, mes)
+        meses = {(m.fecha, m.id): m.mes for m in Movimiento.query.filter(
+            Movimiento.tarjeta_id == tarjeta.id, Movimiento.mes.isnot(None)).all()}
+        a = calc.aplicar_pagos(cargos, pagos, mes, meses)
         resultado.cargos += a.cargos
         resultado.por_pagar += a.por_pagar
         resultado.pagado += a.gastado

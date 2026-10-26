@@ -117,6 +117,7 @@
     <label class="campo"><span class="etiqueta">Pagar desde *</span>
       <select name="cuenta_id" required>{% for c in cuentas %}<option value="{{ c.id }}" {{ 'selected' if principal and c.id == principal.id }}>{{ c.nombre }}</option>{% endfor %}</select></label>
     <label class="campo"><span class="etiqueta">Fecha</span><input type="date" name="fecha" value="{{ hoy.isoformat() }}" max="{{ hoy.isoformat() }}" required></label>
+    <label class="campo"><span class="etiqueta">Mes que afecta</span><input type="month" name="mes" value="{{ mes_activo }}" data-mes-afecta required></label>
     <div class="acciones-form ancho">
       <button type="button" class="btn chico secundario" data-llenar="pendiente">Lo que falta del contado</button>
       <button type="button" class="btn chico secundario" data-llenar="total">Todo el cupo utilizado</button>

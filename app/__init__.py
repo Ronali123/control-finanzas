@@ -61,7 +61,7 @@ def _registrar_filtros(app: Flask) -> None:
 def _registrar_contexto(app: Flask) -> None:
     from .models import Categoria, Cuenta, Movimiento, TarjetaCredito
     from .reloj import hoy
-    from .services import fechas
+    from .services import consultas, fechas
 
     ORDEN_TIPO = {"principal": 0, "ahorro": 1, "efectivo": 2}
 
@@ -75,5 +75,5 @@ def _registrar_contexto(app: Flask) -> None:
         tarjetas_activas = TarjetaCredito.query.filter_by(activa=True).order_by(TarjetaCredito.nombre).all()
         return {
             "tarjetas_activas": tarjetas_activas, "cuentas_activas": cuentas, "categorias_rapido": categorias, "cuenta_principal": principal,
-            "hoy": hoy(), "mes_actual": fechas.mes_clave(hoy()),
+            "hoy": hoy(), "mes_actual": fechas.mes_clave(hoy()), "mes_activo": consultas.mes_activo(hoy()),
         }

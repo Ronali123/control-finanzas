@@ -1,6 +1,8 @@
 """Modelos SQLAlchemy. Todos los montos en CLP son enteros (nunca float)."""
 from datetime import date
 
+from sqlalchemy import event
+
 from .db import db
 from .services import fechas
 
@@ -63,11 +65,18 @@ class Movimiento(db.Model):
     ingreso_programado_id = db.Column(db.Integer, db.ForeignKey("ingreso_programado.id"))
     notas = db.Column(db.Text)
     etiquetas = db.Column(db.String(200))
+    # mes al que pertenece el movimiento ('YYYY-MM'); por defecto el de su fecha, pero puede ser otro
+    # (p. ej. el sueldo del 25/10 que paga noviembre)
+    mes = db.Column(db.String(7), index=True)
 
     categoria = db.relationship("Categoria")
     cuenta = db.relationship("Cuenta", foreign_keys=[cuenta_id])
     cuenta_destino = db.relationship("Cuenta", foreign_keys=[cuenta_destino_id])
     tarjeta = db.relationship("TarjetaCredito")
+
+    @property
+    def mes_asignado(self) -> str:
+        return self.mes or fechas.mes_clave(self.fecha)
 
     @property
     def editable(self) -> bool:
@@ -78,6 +87,13 @@ class Movimiento(db.Model):
     def etiqueta_tipo(self) -> str:
         return {"ingreso": "Ingreso", "gasto": "Gasto", "transferencia": "Transferencia",
                 "pago_tarjeta": "Pago de tarjeta", "avance": "Avance"}.get(self.tipo, self.tipo)
+
+
+@event.listens_for(Movimiento, "before_insert")
+@event.listens_for(Movimiento, "before_update")
+def _mes_por_defecto(mapper, conexion, mov):
+    if not mov.mes and mov.fecha:
+        mov.mes = fechas.mes_clave(mov.fecha)
 
 
 class GastoProgramado(db.Model):

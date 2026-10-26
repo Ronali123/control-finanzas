@@ -31,6 +31,16 @@ def mes_anterior(clave: str) -> str:
     return f"{año - 1:04d}-12" if mes == 1 else f"{año:04d}-{mes - 1:02d}"
 
 
+def mes_despues(clave: str) -> str:
+    año, mes = mes_siguiente(*partir_mes(clave))
+    return f"{año:04d}-{mes:02d}"
+
+
+def mes_sugerido_ingreso(f: date) -> str:
+    """Mes al que suele pertenecer un sueldo recibido en `f`: desde el día 20 se paga el mes que viene."""
+    return mes_despues(mes_clave(f)) if f.day >= 20 else mes_clave(f)
+
+
 def rango_mes(clave: str) -> tuple[date, date]:
     """Primer y último día del mes."""
     año, mes = partir_mes(clave)

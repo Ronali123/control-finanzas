@@ -21,6 +21,7 @@ COLUMNAS_NUEVAS = {
     "movimiento": {
         "compra_tarjeta_id": "INTEGER REFERENCES compra_tarjeta (id)",
         "estado_cuenta_id": "INTEGER REFERENCES estado_cuenta_tarjeta (id)",
+        "mes": "VARCHAR(7)",
     },
 }
 
@@ -38,4 +39,6 @@ def migrar(engine) -> list[str]:
                 if columna not in presentes:
                     conexion.execute(text(f"ALTER TABLE {tabla} ADD COLUMN {columna} {definicion}"))
                     agregadas.append(f"{tabla}.{columna}")
+        if "movimiento" in existentes:  # los movimientos antiguos pertenecen al mes de su fecha
+            conexion.execute(text("UPDATE movimiento SET mes = substr(fecha, 1, 7) WHERE mes IS NULL"))
     return agregadas

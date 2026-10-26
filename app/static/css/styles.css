@@ -249,3 +249,7 @@ details.agregar { margin: .6rem 0; }
 .kpi-comprometido strong { color: var(--atencion); }
 .kpi-ahorro { border-left-color: var(--primario); }
 .kpi-ahorro strong { color: var(--primario); }
+
+.selector-mes { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.selector-mes h1 { margin: 0; }
+.mes-afecta { display: inline-flex; align-items: center; gap: .3rem; font-size: .85rem; color: var(--texto-suave, inherit); }
