@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block titulo %}Configuración · Respaldos{% endblock %}
+
+{% block contenido %}
+<div class="encabezado-pagina"><h1>Configuración</h1></div>
+
+<nav class="pestanas" aria-label="Secciones de configuración">
+  {% for x in secciones %}<a href="{{ url_for('configuracion.seccion', clave=x.clave) }}">{{ x.titulo }}</a>{% endfor %}
+  <a href="{{ url_for('respaldos.index') }}" class="activo">Respaldos</a>
+</nav>
+
+<section class="panel">
+  <h2>Respaldos de la base de datos</h2>
+  <p class="ayuda">Cada día, al abrir la aplicación, se guarda una copia automática (se conservan las últimas 14). Aquí también puedes crear una cuando quieras.</p>
+  <form method="post" action="{{ url_for('respaldos.crear') }}"><button class="btn primario">Respaldar ahora</button></form>
+
+  {% if respaldos %}
+  <div class="tabla-scroll">
+  <table class="tabla">
+    <thead><tr><th>Respaldo</th><th>Tipo</th><th>Fecha</th><th class="num">Tamaño</th><th></th></tr></thead>
+    <tbody>
+    {% for r in respaldos %}
+      <tr>
+        <td>{{ r.nombre }}</td>
+        <td>{{ 'Automático' if r.automatico else 'Manual' }}</td>
+        <td>{{ r.fecha.strftime('%d/%m/%Y %H:%M') }}</td>
+        <td class="num">{{ (r.tamano / 1024)|round|int }} KB</td>
+        <td class="acciones-fila"><a class="btn chico secundario" href="{{ url_for('respaldos.descargar', nombre=r.nombre) }}">Descargar</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+    <p class="vacio">Aún no hay respaldos. Pulsa «Respaldar ahora».</p>
+  {% endif %}
+  <p class="ayuda">Se guardan en <code>{{ carpeta }}</code>. Para restaurar uno, cierra la aplicación y reemplaza <code>data/finanzas.db</code> por una copia.</p>
+</section>
+{% endblock %}

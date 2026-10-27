@@ -86,6 +86,12 @@ Una pestaña por cuenta de ahorro con su saldo e historial. Son solo indicadores
 enviar desde la cuenta principal, recibir dinero directo (depósito), sacar (retiro) y mover a la cuenta principal. Depósito y retiro son
 tipos de movimiento propios que solo cambian el saldo (no son ingreso ni gasto). Para fijar el saldo de una cuenta: Configuración → Cuentas.
 
+## Respaldos
+
+Configuración → Respaldos. Al abrir la aplicación se guarda una copia automática por día en `data/respaldos/` (se conservan las últimas 14)
+y puedes crear una manual con «Respaldar ahora» o descargar cualquiera. Para restaurar, cierra la aplicación y reemplaza `data/finanzas.db`
+por una copia.
+
 ## Tarjetas de crédito: cómo funciona
 
 La idea es comprar con la tarjeta y **pagar lo contado antes del cierre**, para que no se facture y no pagues intereses.

@@ -9,6 +9,7 @@
   {% for x in secciones %}
     <a href="{{ url_for('configuracion.seccion', clave=x.clave) }}" class="{{ 'activo' if x.clave == s.clave }}">{{ x.titulo }}</a>
   {% endfor %}
+  <a href="{{ url_for('respaldos.index') }}">Respaldos</a>
 </nav>
 
 <section class="panel">
