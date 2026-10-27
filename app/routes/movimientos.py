@@ -43,8 +43,6 @@ def leer_formulario(form, existente: Movimiento | None = None) -> dict:
     datos = {
         "tipo": tipo, "fecha": fecha, "mes": v.mes(form.get("mes"), fechas.mes_clave(fecha)),
         "monto": v.monto(form.get("monto"), "Monto"),
-        "notas": v.opcional(form.get("notas"), "Notas", 500),
-        "etiquetas": v.opcional(form.get("etiquetas"), "Etiquetas", 200),
         "categoria_id": None, "cuenta_destino_id": None,
     }
     if tipo == "gasto" and (form.get("medio") or "cuenta") == "tarjeta":
@@ -126,7 +124,6 @@ def _valores_formulario(m: Movimiento | None) -> dict:
     return {
         "tipo": m.tipo, "fecha": m.fecha.isoformat(), "mes": m.mes_asignado, "monto": m.monto, "descripcion": m.descripcion,
         "categoria_id": m.categoria_id, "cuenta_id": m.cuenta_id, "cuenta_destino_id": m.cuenta_destino_id,
-        "notas": m.notas or "", "etiquetas": m.etiquetas or "",
     }
 
 

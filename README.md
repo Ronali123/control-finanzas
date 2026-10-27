@@ -96,7 +96,7 @@ por una copia.
 
 En Configuración → Categorías puedes crear una categoría general (por ejemplo «Alimentación») y, en cada categoría que ya tengas
 (Carnes, Huevos…), elegir su «Categoría general». Son dos niveles; los movimientos, presupuestos y gastos programados siguen apuntando
-a la categoría de siempre, así que agrupar no cambia ningún dato. Al elegir categoría se muestra como «Alimentación › Carnes».
+a la categoría de siempre, así que agrupar no cambia ningún dato. Al registrar un movimiento eliges primero la categoría principal y luego su subcategoría (si tiene).
 Una general con subcategorías no se puede eliminar ni meter dentro de otra. Los totales por general llegarán con los reportes (Fase 4).
 
 ## Tarjetas de crédito: cómo funciona

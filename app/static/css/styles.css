@@ -253,3 +253,6 @@ details.agregar { margin: .6rem 0; }
 .selector-mes { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .selector-mes h1 { margin: 0; }
 .mes-afecta { display: inline-flex; align-items: center; gap: .3rem; font-size: .85rem; color: var(--texto-suave, inherit); }
+
+.par-categoria { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; }
+.par-categoria [hidden] { display: none; }

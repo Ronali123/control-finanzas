@@ -29,14 +29,7 @@
       <span class="etiqueta">Monto *</span>
       <input type="text" inputmode="numeric" data-miles name="monto" value="{{ valores.get('monto')|miles if valores.get('monto') is integer else valores.get('monto', '') }}" placeholder="$0" autocomplete="off" required>
     </label>
-    <label class="campo" data-solo="gasto ingreso">
-      <span class="etiqueta">Categoría *</span>
-      <select name="categoria_id">
-        {% for c in categorias %}
-          <option value="{{ c.id }}" data-tipo="{{ c.tipo }}" {{ 'selected' if valores.get('categoria_id')|string == c.id|string }}>{{ c.etiqueta }}</option>
-        {% endfor %}
-      </select>
-    </label>
+    <div class="campo ancho" data-solo="gasto ingreso">{% with cat_sel = valores.get('categoria_id', '') %}{% include '_selector_categoria.html' %}{% endwith %}</div>
     <div class="campo ancho" data-solo="gasto">{% include '_medio_pago.html' %}</div>
     <label class="campo" data-solo="ingreso transferencia">
       <span class="etiqueta" data-etiqueta-cuenta>Cuenta *</span>
@@ -57,14 +50,6 @@
     <label class="campo ancho">
       <span class="etiqueta">Descripción</span>
       <input type="text" name="descripcion" value="{{ valores.get('descripcion', '') }}" maxlength="200" autocomplete="off">
-    </label>
-    <label class="campo ancho">
-      <span class="etiqueta">Notas</span>
-      <input type="text" name="notas" value="{{ valores.get('notas', '') }}" maxlength="500">
-    </label>
-    <label class="campo ancho">
-      <span class="etiqueta">Etiquetas (separadas por coma)</span>
-      <input type="text" name="etiquetas" value="{{ valores.get('etiquetas', '') }}" maxlength="200">
     </label>
   </div>
   <p class="ayuda" data-solo="transferencia">Las transferencias mueven dinero entre tus cuentas: no son gasto ni ingreso.</p>

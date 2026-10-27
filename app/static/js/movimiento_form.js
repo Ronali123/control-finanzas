@@ -6,7 +6,7 @@
 
   var radios = form.querySelectorAll('input[type="radio"][name="tipo"]');
   var tipoOculto = form.querySelector('input[type="hidden"][name="tipo"]');
-  var categoria = form.querySelector('select[name="categoria_id"]');
+  var cajaCategoria = form.querySelector('[data-selector-categoria]');
   var etiquetaCuenta = form.querySelector('[data-etiqueta-cuenta]');
 
   function tipoActual() {
@@ -22,17 +22,7 @@
       el.hidden = !visible;
       el.querySelectorAll('select, input').forEach(function (campo) { campo.disabled = !visible; });
     });
-    if (categoria) {
-      var primeraValida = null;
-      Array.prototype.forEach.call(categoria.options, function (op) {
-        var coincide = op.dataset.tipo === tipo;
-        op.hidden = !coincide;
-        op.disabled = !coincide;
-        if (coincide && !primeraValida) primeraValida = op;
-      });
-      var actual = categoria.options[categoria.selectedIndex];
-      if (!actual || actual.disabled) categoria.value = primeraValida ? primeraValida.value : '';
-    }
+    if (cajaCategoria && window.ajustarCategoria) window.ajustarCategoria(cajaCategoria, tipo);
     // al mostrar/ocultar bloques se reactivaron todos sus campos: reaplica «Pagar con»
     if (window.aplicarMedioPago) {
       form.querySelectorAll('[data-medio-pago]').forEach(function (caja) { window.aplicarMedioPago(caja); });

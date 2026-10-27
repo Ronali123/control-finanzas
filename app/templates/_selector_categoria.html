@@ -1,0 +1,22 @@
+{# Categoría principal + subcategoría. Variables: categorias (lista a ofrecer), cat_sel (id elegido o ''), con_tipo (filtra por tipo desde el formulario). #}
+{% set ns = namespace(ids=[], principales=[]) %}
+{% for c in categorias %}{% set p = c.padre or c %}{% if p.id not in ns.ids %}{% set ns.ids = ns.ids + [p.id] %}{% set ns.principales = ns.principales + [p] %}{% endif %}{% endfor %}
+{% set sel = categorias|selectattr('id', 'equalto', cat_sel|int)|first if cat_sel else none %}
+{% set principal_sel = (sel.padre or sel).id if sel else none %}
+<div class="par-categoria" data-selector-categoria>
+  <label class="campo">
+    <span class="etiqueta">Categoría *</span>
+    <select data-principal aria-label="Categoría">
+      {% for p in ns.principales %}<option value="{{ p.id }}" data-tipo="{{ p.tipo }}" {{ 'selected' if p.id == principal_sel }}>{{ p.icono }} {{ p.nombre }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="campo" data-caja-sub>
+    <span class="etiqueta">Subcategoría</span>
+    <select name="categoria_id" data-sub aria-label="Subcategoría" required>
+      {% for p in ns.principales %}
+        {% if p in categorias %}<option value="{{ p.id }}" data-padre="{{ p.id }}" {{ 'selected' if sel and sel.id == p.id }}>{{ '— Solo la categoría —' if p.subcategorias else p.nombre }}</option>{% endif %}
+        {% for c in categorias if c.padre_id == p.id %}<option value="{{ c.id }}" data-padre="{{ p.id }}" {{ 'selected' if sel and sel.id == c.id }}>{{ c.nombre }}</option>{% endfor %}
+      {% endfor %}
+    </select>
+  </label>
+</div>

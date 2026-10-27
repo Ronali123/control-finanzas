@@ -47,7 +47,23 @@ def test_reglas_de_agrupacion(client):
                                                                                    "padre_id": general.id}, follow_redirects=True).get_data(as_text=True)
 
 
-def test_el_selector_de_gasto_muestra_la_ruta(client):
+def test_la_subcategoria_queda_ligada_a_su_categoria_principal_en_el_selector(client):
+    _crear(client, "Alimentación")
+    general = Categoria.query.filter_by(nombre="Alimentación").one()
+    _crear(client, "Carnes", padre_id=general.id)
+    carnes = Categoria.query.filter_by(nombre="Carnes").one()
+    html = client.get("/movimientos/nuevo").get_data(as_text=True)
+    assert f'value="{carnes.id}" data-padre="{general.id}"' in html
+    assert "Alimentación" in html
+
+
+def test_el_formulario_separa_categoria_y_subcategoria_y_ya_no_pide_notas_ni_etiquetas(client):
     _crear(client, "Alimentación")
     _crear(client, "Carnes", padre_id=Categoria.query.filter_by(nombre="Alimentación").one().id)
-    assert "Alimentación › Carnes" in client.get("/movimientos/nuevo").get_data(as_text=True)
+    html = client.get("/movimientos/nuevo").get_data(as_text=True)
+    assert "data-principal" in html and "Subcategoría" in html
+    assert 'name="notas"' not in html and 'name="etiquetas"' not in html
+    carnes = Categoria.query.filter_by(nombre="Carnes").one()
+    r = client.post("/movimientos/nuevo", data={"tipo": "gasto", "fecha": "2026-10-10", "monto": "9.990", "categoria_id": carnes.id,
+                                                "cuenta_id": "", "medio": "cuenta"})
+    assert r.status_code in (200, 302)

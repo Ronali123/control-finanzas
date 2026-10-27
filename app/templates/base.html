@@ -45,12 +45,7 @@
         <span class="etiqueta">Monto</span>
         <input type="text" inputmode="numeric" data-miles name="monto" placeholder="$0" autocomplete="off" required id="rapido-monto">
       </label>
-      <label class="campo">
-        <span class="etiqueta">Categoría</span>
-        <select name="categoria_id" required>
-          {% for c in categorias_rapido %}<option value="{{ c.id }}">{{ c.etiqueta }}</option>{% endfor %}
-        </select>
-      </label>
+      {% with categorias = categorias_rapido, cat_sel = '' %}{% include '_selector_categoria.html' %}{% endwith %}
       {% with valores = {} %}{% include '_medio_pago.html' %}{% endwith %}
       <label class="campo">
         <span class="etiqueta">Descripción (opcional)</span>
@@ -68,12 +63,13 @@
         <button type="button" class="btn secundario" id="cerrar-rapido">Cancelar</button>
         <button class="btn primario">Guardar gasto</button>
       </div>
-      <p class="ayuda"><a href="{{ url_for('movimientos.nuevo') }}">Más opciones (ingreso, transferencia, notas)</a></p>
+      <p class="ayuda"><a href="{{ url_for('movimientos.nuevo') }}">Más opciones (ingreso, transferencia)</a></p>
     </form>
   </dialog>
 
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
   <script src="{{ url_for('static', filename='js/mes_afecta.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/selector_categoria.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
