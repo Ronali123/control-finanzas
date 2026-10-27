@@ -8,7 +8,7 @@ from .services import fechas
 
 TIPOS_CUENTA = ("principal", "ahorro", "efectivo")
 TIPOS_CATEGORIA = ("ingreso", "gasto")
-TIPOS_MOVIMIENTO = ("ingreso", "gasto", "transferencia", "pago_tarjeta", "avance")
+TIPOS_MOVIMIENTO = ("ingreso", "gasto", "transferencia", "pago_tarjeta", "avance", "deposito", "retiro")
 TIPOS_GASTO_PROGRAMADO = ("fijo", "variable_recurrente")
 TIPOS_CREDITO = ("hipotecario", "consumo")
 MONEDAS_CREDITO = ("CLP", "UF")
@@ -86,7 +86,8 @@ class Movimiento(db.Model):
     @property
     def etiqueta_tipo(self) -> str:
         return {"ingreso": "Ingreso", "gasto": "Gasto", "transferencia": "Transferencia",
-                "pago_tarjeta": "Pago de tarjeta", "avance": "Avance"}.get(self.tipo, self.tipo)
+                "pago_tarjeta": "Pago de tarjeta", "avance": "Avance",
+                "deposito": "Depósito en ahorro", "retiro": "Retiro de ahorro"}.get(self.tipo, self.tipo)
 
 
 @event.listens_for(Movimiento, "before_insert")

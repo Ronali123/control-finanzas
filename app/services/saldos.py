@@ -18,6 +18,10 @@ def calcular_saldos(saldos_iniciales: dict[int, int], movimientos) -> dict[int, 
             saldos[cuenta_id] += monto
         elif tipo in ("gasto", "pago_tarjeta") and cuenta_id in saldos:
             saldos[cuenta_id] -= monto   # un gasto con tarjeta no trae cuenta: no toca ningún saldo
+        elif tipo == "deposito" and cuenta_id in saldos:
+            saldos[cuenta_id] += monto   # dinero que llega directo a una cuenta de ahorro: no es ingreso del mes
+        elif tipo == "retiro" and cuenta_id in saldos:
+            saldos[cuenta_id] -= monto   # dinero que sale de una cuenta de ahorro: no es gasto del mes
         elif tipo == "avance" and cuenta_id in saldos:
             saldos[cuenta_id] += monto   # el avance deposita dinero (no es ingreso) y queda como deuda de la tarjeta
         elif tipo == "transferencia":

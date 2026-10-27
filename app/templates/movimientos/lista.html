@@ -16,7 +16,7 @@
   <label class="campo"><span class="etiqueta">Tipo</span>
     <select name="tipo">
       <option value="">Todos</option>
-      {% for t, n in [('gasto','Gastos'),('ingreso','Ingresos'),('transferencia','Transferencias'),('pago_tarjeta','Pagos de tarjeta'),('avance','Avances')] %}
+      {% for t, n in [('gasto','Gastos'),('ingreso','Ingresos'),('transferencia','Transferencias'),('pago_tarjeta','Pagos de tarjeta'),('avance','Avances'),('deposito','Depósitos en ahorro'),('retiro','Retiros de ahorro')] %}
         <option value="{{ t }}" {{ 'selected' if filtros.tipo == t }}>{{ n }}</option>
       {% endfor %}
     </select>

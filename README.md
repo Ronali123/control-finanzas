@@ -80,6 +80,12 @@ El ahorro mensual funciona como un gasto programado: mientras no lo resuelves re
 - **No ahorrar este mes:** el ahorro del mes pasa a $0 y todo vuelve al disponible.
 - Ambas opciones se pueden deshacer. Borrar la transferencia desde Movimientos también deshace el guardado.
 
+## Pantalla Ahorro (otros bancos)
+
+Una pestaña por cuenta de ahorro con su saldo e historial. Son solo indicadores: **no afectan el disponible**. Acciones por cuenta:
+enviar desde la cuenta principal, recibir dinero directo (depósito), sacar (retiro) y mover a la cuenta principal. Depósito y retiro son
+tipos de movimiento propios que solo cambian el saldo (no son ingreso ni gasto). Para fijar el saldo de una cuenta: Configuración → Cuentas.
+
 ## Tarjetas de crédito: cómo funciona
 
 La idea es comprar con la tarjeta y **pagar lo contado antes del cierre**, para que no se facture y no pagues intereses.

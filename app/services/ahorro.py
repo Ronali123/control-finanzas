@@ -56,5 +56,55 @@ def deshacer(guardado: AhorroGuardado) -> None:
     db.session.commit()
 
 
+# --- cuentas de ahorro (otros bancos): solo indicadores, no tocan el disponible --------------------------------
+
+ACCIONES = {
+    "enviar": "Enviar desde mi cuenta principal",
+    "recibir": "Recibir dinero aquí (me lo depositan directo)",
+    "sacar": "Sacar de aquí (retiro)",
+    "devolver": "Mover a mi cuenta principal",
+}
+
+
+def mover(cuenta: Cuenta, accion: str, monto: int, fecha: date, mes: str, descripcion: str | None,
+          principal: Cuenta | None) -> Movimiento:
+    """Movimiento de una cuenta de ahorro. Enviar y mover usan la cuenta principal (transferencia); recibir y sacar son
+    depósito/retiro. Ninguno es ingreso ni gasto: solo cambian saldos."""
+    if accion not in ACCIONES:
+        raise ErrorNegocio("Elige qué quieres hacer.")
+    if monto <= 0:
+        raise ErrorNegocio("El monto debe ser mayor a 0.")
+    if accion in ("enviar", "devolver") and (principal is None or principal.id == cuenta.id):
+        raise ErrorNegocio("Necesitas una cuenta principal, distinta de esta, para mover dinero.")
+    if accion == "enviar":
+        datos = dict(tipo="transferencia", cuenta_id=principal.id, cuenta_destino_id=cuenta.id,
+                     descripcion=descripcion or f"Envío a {cuenta.nombre}")
+    elif accion == "devolver":
+        datos = dict(tipo="transferencia", cuenta_id=cuenta.id, cuenta_destino_id=principal.id,
+                     descripcion=descripcion or f"Traspaso de {cuenta.nombre} a {principal.nombre}")
+    elif accion == "recibir":
+        datos = dict(tipo="deposito", cuenta_id=cuenta.id, descripcion=descripcion or f"Depósito en {cuenta.nombre}")
+    else:
+        datos = dict(tipo="retiro", cuenta_id=cuenta.id, descripcion=descripcion or f"Retiro de {cuenta.nombre}")
+    mov = Movimiento(fecha=fecha, monto=monto, mes=mes, **datos)
+    db.session.add(mov)
+    db.session.commit()
+    return mov
+
+
+def efecto_en_cuenta(mov: Movimiento, cuenta_id: int) -> int:
+    """Cuánto sube (+) o baja (−) el saldo de `cuenta_id` por este movimiento."""
+    if mov.tipo == "transferencia":
+        return (mov.monto if mov.cuenta_destino_id == cuenta_id else 0) - (mov.monto if mov.cuenta_id == cuenta_id else 0)
+    if mov.cuenta_id != cuenta_id:
+        return 0
+    return mov.monto if mov.tipo in ("ingreso", "deposito", "avance") else -mov.monto
+
+
+def historial(cuenta: Cuenta, limite: int = 60) -> list[Movimiento]:
+    return (Movimiento.query.filter(db.or_(Movimiento.cuenta_id == cuenta.id, Movimiento.cuenta_destino_id == cuenta.id))
+            .order_by(Movimiento.fecha.desc(), Movimiento.id.desc()).limit(limite).all())
+
+
 def de_movimiento(movimiento_id: int) -> AhorroGuardado | None:
     return AhorroGuardado.query.filter_by(movimiento_id=movimiento_id).first()

@@ -11,7 +11,7 @@ from ..services.validacion import ErrorValidacion
 bp = Blueprint("movimientos", __name__, url_prefix="/movimientos")
 
 TIPOS_FORMULARIO = ("gasto", "ingreso", "transferencia")
-TIPOS_FILTRO = TIPOS_FORMULARIO + ("pago_tarjeta", "avance")
+TIPOS_FILTRO = TIPOS_FORMULARIO + ("pago_tarjeta", "avance", "deposito", "retiro")
 
 
 def _cuenta_activa(valor, campo: str, actual: int | None = None) -> Cuenta:

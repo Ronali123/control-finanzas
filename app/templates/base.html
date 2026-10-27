@@ -21,6 +21,7 @@
       <a href="{{ url_for('programados.lista') }}" class="{{ 'activo' if ep.startswith('programados') }}">Gastos programados</a>
       <a href="{{ url_for('tarjetas.index') }}" class="{{ 'activo' if ep.startswith('tarjetas') }}">Tarjetas</a>
       <a href="{{ url_for('presupuesto.index') }}" class="{{ 'activo' if ep.startswith('presupuesto') }}">Presupuesto</a>
+      <a href="{{ url_for('ahorro.index') }}" class="{{ 'activo' if ep == 'ahorro.index' or ep == 'ahorro.movimiento' }}">Ahorro</a>
       <a href="{{ url_for('configuracion.indice') }}" class="{{ 'activo' if ep.startswith('configuracion') }}">Configuración</a>
     </nav>
     <button class="btn tema" id="alternar-tema" type="button" aria-label="Cambiar entre modo claro y oscuro" title="Modo claro / oscuro">◐</button>

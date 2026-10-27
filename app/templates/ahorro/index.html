@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import monto, boton_icono_post %}
+{% block titulo %}Ahorro{% endblock %}
+
+{% block contenido %}
+<div class="encabezado-pagina con-acciones">
+  <h1>Ahorro</h1>
+  <a class="btn secundario" href="{{ url_for('configuracion.seccion', clave='cuentas') }}">Agregar o editar cuentas</a>
+</div>
+
+{% if elegida %}
+{% set c = elegida %}
+<section class="panel">
+  <p class="sub">Dinero que tienes en otros bancos. Son solo indicadores: <strong>no cambian tu disponible</strong>.</p>
+  <p class="pie-panel">Total ahorrado: <strong>{{ total|clp }}</strong></p>
+</section>
+
+<nav class="pestanas" aria-label="Cuentas de ahorro">
+  {% for x in cuentas %}<a href="{{ url_for('ahorro.index', c=x.id) }}" class="{{ 'activo' if x.id == c.id }}">{{ x.nombre }}</a>{% endfor %}
+</nav>
+
+<section class="panel">
+  <h2>{{ c.nombre }}{% if c.banco %} <span class="sub">· {{ c.banco }}</span>{% endif %}</h2>
+  <p class="cifra">{{ monto(saldos[c.id]) }}</p>
+
+  <h3>Mover dinero</h3>
+  <form method="post" action="{{ url_for('ahorro.movimiento', cuenta_id=c.id) }}" class="rejilla-form">
+    <label class="campo ancho"><span class="etiqueta">¿Qué quieres hacer? *</span>
+      <select name="accion" required>{% for clave, texto in acciones.items() %}<option value="{{ clave }}">{{ texto }}</option>{% endfor %}</select></label>
+    <label class="campo"><span class="etiqueta">Monto *</span>
+      <input type="text" inputmode="numeric" data-miles name="monto" placeholder="$0" autocomplete="off" required></label>
+    <label class="campo"><span class="etiqueta">Fecha</span>
+      <input type="date" name="fecha" value="{{ hoy.isoformat() }}" max="{{ hoy.isoformat() }}" required></label>
+    <label class="campo"><span class="etiqueta">Mes que afecta</span>
+      <input type="month" name="mes" value="{{ mes_por_defecto }}" data-mes-afecta required></label>
+    <label class="campo ancho"><span class="etiqueta">Descripción (opcional)</span>
+      <input type="text" name="descripcion" maxlength="200" autocomplete="off"></label>
+    <div class="acciones-form ancho"><button class="btn primario">Registrar</button></div>
+  </form>
+  {% if principal %}<p class="ayuda">«Enviar» y «Mover a mi cuenta principal» usan {{ principal.nombre }}. Recibir y sacar no son ingreso ni gasto.</p>{% endif %}
+
+  <h3>Historial</h3>
+  {% if historial %}
+  <div class="tabla-scroll">
+  <table class="tabla">
+    <thead><tr><th>Fecha</th><th>Detalle</th><th class="num">Monto</th><th></th></tr></thead>
+    <tbody>
+    {% for m in historial %}
+      <tr>
+        <td>{{ m.fecha|dia_mes }}</td>
+        <td>{{ m.descripcion }}<br><small class="sub">{{ m.etiqueta_tipo }}{% if m.tipo == 'transferencia' %} · {{ m.cuenta.nombre }} → {{ m.cuenta_destino.nombre }}{% endif %}</small></td>
+        <td class="num">{{ monto(efecto(m, c.id), True) }}</td>
+        <td class="acciones-fila">{{ boton_icono_post(url_for('movimientos.eliminar', id=m.id), 'eliminar', 'Eliminar', 'peligro', '¿Eliminar este movimiento?') }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+    <p class="vacio">Aún no hay movimientos en esta cuenta.</p>
+  {% endif %}
+</section>
+{% else %}
+<section class="panel">
+  <p class="vacio">No tienes cuentas de ahorro. <a href="{{ url_for('configuracion.seccion', clave='cuentas') }}">Agrega una en Configuración</a>.</p>
+</section>
+{% endif %}
+{% endblock %}
