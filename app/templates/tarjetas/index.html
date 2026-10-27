@@ -23,6 +23,11 @@
       ({% if r.dias_para_cierre > 0 %}en {{ r.dias_para_cierre }} día{{ '' if r.dias_para_cierre == 1 else 's' }}{% else %}hoy{% endif %})</p>
   {% endif %}
 
+  {% if r.estado_anterior %}
+    <div class="aviso info">Del estado de cuenta anterior (cerró el {{ r.cierre_anterior|fecha_corta }}) aún no pagas
+      <strong>{{ r.estado_anterior|clp }}</strong> de lo comprado al contado. Págalo para no pagar intereses.</div>
+  {% endif %}
+
   {# --- cupo: se edita directamente --- #}
   {% set cupo = r.cupo %}
   <form method="post" action="{{ url_for('tarjetas.cupo', tarjeta_id=t.id) }}" class="cupo-form">

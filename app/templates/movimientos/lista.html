@@ -12,6 +12,9 @@
 </div>
 
 <form method="get" class="filtros panel">
+  <div class="campo"><span class="etiqueta">Cambiar de mes</span><span class="selector-mes">
+    <a class="btn secundario chico" href="{{ url_for('movimientos.lista', mes=mes_ant, tipo=filtros.tipo, categoria=filtros.categoria, cuenta=filtros.cuenta) }}" aria-label="Mes anterior">◀</a>
+    <a class="btn secundario chico" href="{{ url_for('movimientos.lista', mes=mes_sig, tipo=filtros.tipo, categoria=filtros.categoria, cuenta=filtros.cuenta) }}" aria-label="Mes siguiente">▶</a></span></div>
   <label class="campo"><span class="etiqueta">Mes</span><input type="month" name="mes" value="{{ mes }}"></label>
   <label class="campo"><span class="etiqueta">Tipo</span>
     <select name="tipo">

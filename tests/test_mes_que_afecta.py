@@ -182,3 +182,10 @@ def test_borrar_la_transferencia_del_ahorro_lo_deshace(client, base, app):
     ahorro.guardar("2026-11", 300_000, date(2026, 10, 17), base["principal"], destino)
     client.post(f"/movimientos/{Movimiento.query.one().id}/eliminar")
     assert ahorro.del_mes("2026-11") is None and Movimiento.query.count() == 0
+
+
+def test_las_flechas_de_mes_funcionan_en_movimientos_presupuesto_y_programados(client, base):
+    for url in ("/movimientos/?mes=2026-10", "/presupuesto/?mes=2026-10", "/programados/?mes=2026-10"):
+        html = client.get(url).get_data(as_text=True)
+        assert "mes=2026-09" in html and "mes=2026-11" in html
+    assert "mes=2026-12" in client.get("/movimientos/?mes=2026-11&tipo=gasto").get_data(as_text=True)

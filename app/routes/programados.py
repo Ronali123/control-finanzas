@@ -46,7 +46,7 @@ def lista():
     pendiente = sum(i.monto_estimado for i in instancias if i.estado == "pendiente")
     pagado = sum(i.monto_real for i in instancias if i.estado == "pagado")
     return render_template(
-        "programados/lista.html", mes=mes, instancias=instancias, total_pendiente=pendiente, total_pagado=pagado,
+        "programados/lista.html", mes=mes, mes_ant=fechas.mes_anterior(mes), mes_sig=fechas.mes_despues(mes), instancias=instancias, total_pendiente=pendiente, total_pagado=pagado,
         gastos=GastoProgramado.query.order_by(GastoProgramado.activo.desc(), GastoProgramado.dia_vencimiento).all(),
         categorias=Categoria.query.filter_by(tipo="gasto", activa=True).order_by(Categoria.nombre).all(),
         sin_valor_uf=ajustes.valor_uf() == 0,

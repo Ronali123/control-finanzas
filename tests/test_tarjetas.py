@@ -381,3 +381,35 @@ def test_un_pago_parcial_antes_del_cierre_no_deja_el_resto_afectando_despues(tar
     tarjetas.registrar_pago(tarjeta, base["principal"], 60_000, date(2026, 10, 15))
     e = consultas.resumen_mes(date(2026, 10, 25))["entrada"]
     assert (e.gastado_hasta_hoy, e.comprometido_pendiente) == (60_000, 0)                # los 40.000 restantes pasaron al estado
+
+
+# --- lo contado del ciclo anterior que sigue sin pagar -------------------------------------------------
+
+def test_lo_contado_antes_del_cierre_y_sin_pagar_queda_como_estado_anterior(tarjeta, base):
+    comprar(tarjeta, base, 100_000, fecha=date(2026, 10, 10))                  # cierra el 20/10
+    r = resumen(tarjeta, date(2026, 10, 23))
+    assert (r.estado_anterior, r.por_pagar, r.pagado) == (100_000, 0, 0)
+    assert r.cierre_anterior == date(2026, 10, 20)
+
+
+def test_los_pagos_cubren_primero_el_estado_anterior_y_lo_que_sobra_lo_de_ahora(tarjeta, base):
+    comprar(tarjeta, base, 100_000, fecha=date(2026, 10, 10))
+    comprar(tarjeta, base, 70_000, fecha=date(2026, 10, 22))
+    tarjetas.registrar_pago(tarjeta, base["principal"], 40_000, date(2026, 10, 23))
+    r = resumen(tarjeta, date(2026, 10, 23))
+    assert (r.estado_anterior, r.pagado, r.por_pagar) == (60_000, 0, 70_000)
+    tarjetas.registrar_pago(tarjeta, base["principal"], 90_000, date(2026, 10, 24))
+    r = resumen(tarjeta, date(2026, 10, 24))
+    assert (r.estado_anterior, r.pagado, r.por_pagar) == (0, 30_000, 40_000)
+
+
+def test_un_pago_antes_del_cierre_deja_el_estado_anterior_en_cero(tarjeta, base):
+    comprar(tarjeta, base, 100_000, fecha=date(2026, 10, 10))
+    tarjetas.registrar_pago(tarjeta, base["principal"], 100_000, date(2026, 10, 18))
+    assert resumen(tarjeta, date(2026, 10, 23)).estado_anterior == 0
+
+
+def test_la_pestana_avisa_del_estado_anterior(client, tarjeta, base):
+    comprar(tarjeta, base, 100_000, fecha=date(2026, 9, 10))
+    html = client.get("/tarjetas/").get_data(as_text=True)                     # hoy 17/10: el ciclo anterior cerró el 20/9 y la compra es de antes
+    assert "estado de cuenta anterior" in html and "$100.000" in html

@@ -150,6 +150,7 @@ def lista():
     movimientos = consulta.order_by(Movimiento.fecha.desc(), Movimiento.id.desc()).all()
     return render_template(
         "movimientos/lista.html", movimientos=movimientos, mes=mes, filtros=filtros,
+        mes_ant=fechas.mes_anterior(mes), mes_sig=fechas.mes_despues(mes),
         total_ingresos=sum(m.monto for m in movimientos if m.tipo == "ingreso"),
         total_gastos=sum(m.monto for m in movimientos if m.tipo == "gasto"),
         categorias=Categoria.query.order_by(Categoria.tipo, Categoria.nombre).all(),

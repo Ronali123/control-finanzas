@@ -144,6 +144,8 @@ class ResumenTarjeta:
     total_contado: int = 0
     pagado: int = 0                   # pagos de la tarjeta hechos en el ciclo
     por_pagar: int = 0                # lo que falta pagar de lo contado, antes del cierre
+    estado_anterior: int = 0          # lo contado en el ciclo anterior que aún no pagas (ya está en tu estado de cuenta)
+    cierre_anterior: date | None = None
     cuotas: list = field(default_factory=list)          # compras en cuotas con cuotas por facturar (solo informativo)
     cuotas_por_mes: list = field(default_factory=list)  # [{mes, total, items}] de los próximos cierres
 
@@ -187,9 +189,21 @@ def resumen_tarjeta(tarjeta: TarjetaCredito, hoy: date) -> ResumenTarjeta:
                .filter(CompraTarjeta.tarjeta_id == tarjeta.id, CompraTarjeta.tipo == "compra", CompraTarjeta.num_cuotas == 1,
                        CompraTarjeta.fecha >= ciclo.desde, CompraTarjeta.fecha <= hoy)
                .order_by(CompraTarjeta.fecha, CompraTarjeta.id).all())
-    pagado = db.session.query(func.sum(Movimiento.monto)).filter(
-        Movimiento.tarjeta_id == tarjeta.id, Movimiento.tipo == "pago_tarjeta",
-        Movimiento.fecha >= ciclo.desde, Movimiento.fecha <= hoy).scalar() or 0
+    def pagos_entre(desde: date, hasta: date) -> int:
+        return db.session.query(func.sum(Movimiento.monto)).filter(
+            Movimiento.tarjeta_id == tarjeta.id, Movimiento.tipo == "pago_tarjeta",
+            Movimiento.fecha >= desde, Movimiento.fecha <= hasta).scalar() or 0
+
+    # Los pagos cubren primero lo más antiguo: el estado anterior (lo contado en el ciclo que ya cerró) y, con lo que sobre, lo de ahora.
+    dia_previo = ciclo.desde - timedelta(days=1)
+    previo = calc.periodos_por_cierre(tarjeta.dia_cierre, dia_previo, dia_previo)[0]
+    contado_previo = db.session.query(func.sum(CompraTarjeta.monto_total)).filter(
+        CompraTarjeta.tarjeta_id == tarjeta.id, CompraTarjeta.tipo == "compra", CompraTarjeta.num_cuotas == 1,
+        CompraTarjeta.fecha >= previo.desde, CompraTarjeta.fecha <= previo.hasta).scalar() or 0
+    restante_previo = contado_previo - min(contado_previo, pagos_entre(previo.desde, previo.hasta))
+    pagos_ciclo = pagos_entre(ciclo.desde, hoy)
+    estado_anterior = restante_previo - min(restante_previo, pagos_ciclo)
+    pagado = pagos_ciclo - min(restante_previo, pagos_ciclo)
     restante, filas = pagado, []
     for c in compras:                       # los pagos cubren primero lo más antiguo
         usado = min(restante, c.monto_total)
@@ -200,6 +214,7 @@ def resumen_tarjeta(tarjeta: TarjetaCredito, hoy: date) -> ResumenTarjeta:
     return ResumenTarjeta(
         tarjeta, cupo, sin_cierre=False, cierre=ciclo.hasta, dias_para_cierre=calc.dias_para(ciclo.hasta, hoy),
         desde=ciclo.desde, contado=filas, total_contado=total, pagado=pagado, por_pagar=max(0, total - pagado),
+        estado_anterior=estado_anterior, cierre_anterior=previo.hasta,
         cuotas=cuotas, cuotas_por_mes=por_mes)
 
 

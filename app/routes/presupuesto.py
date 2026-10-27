@@ -4,7 +4,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from ..db import db
 from ..models import Categoria
 from ..reloj import hoy
-from ..services import fechas, presupuesto, validacion as v
+from ..services import consultas, fechas, presupuesto, validacion as v
 from ..services.validacion import ErrorValidacion
 
 bp = Blueprint("presupuesto", __name__, url_prefix="/presupuesto")
@@ -24,12 +24,12 @@ def index():
     filas = presupuesto.filas_del_mes(mes, hoy())
     con_presupuesto = [f for f in filas if f.presupuesto]
     return render_template(
-        "presupuesto/index.html", mes=mes, filas=filas,
+        "presupuesto/index.html", mes=mes, filas=filas, mes_ant=fechas.mes_anterior(mes), mes_sig=fechas.mes_despues(mes),
         total_presupuesto=sum(f.presupuesto for f in filas),
         total_gastado_con_presupuesto=sum(f.gastado for f in con_presupuesto),
         total_gastado=sum(f.gastado for f in filas),
         hay_anterior=bool(presupuesto.presupuestos_del_mes(fechas.mes_anterior(mes))),
-        semaforo=presupuesto.semaforo_del_mes(hoy()) if mes == fechas.mes_clave(hoy()) else None,
+        semaforo=presupuesto.semaforo_del_mes(hoy(), mes) if mes == consultas.mes_activo(hoy()) else None,
     )
 
 

@@ -5,7 +5,10 @@
 {% block contenido %}
 <div class="encabezado-pagina con-acciones">
   <h1>Presupuesto</h1>
-  <form method="get" class="en-linea"><label class="campo en-linea"><span class="etiqueta">Mes</span>
+  <form method="get" class="en-linea">
+    <a class="btn secundario chico" href="{{ url_for('presupuesto.index', mes=mes_ant) }}" aria-label="Mes anterior">◀</a>
+    <a class="btn secundario chico" href="{{ url_for('presupuesto.index', mes=mes_sig) }}" aria-label="Mes siguiente">▶</a>
+    <label class="campo en-linea"><span class="etiqueta">Mes</span>
     <input type="month" name="mes" value="{{ mes }}" onchange="this.form.submit()"></label></form>
 </div>
 
