@@ -200,7 +200,7 @@ class Categorias(Seccion):
                       Categoria.query.filter(Categoria.padre_id.is_(None), Categoria.activa.is_(True),
                                              Categoria.id != (obj.id if obj else 0)).order_by(Categoria.nombre)],
                   ayuda="Elige una categoría para que esta sea su subcategoría (del mismo tipo). Vacío = categoría principal."),
-            campo("icono", "Ícono (emoji)", "emoji", ayuda="Elígelo de la lista o pega cualquier emoji (en Windows: tecla Windows + punto)."),
+            campo("icono", "Ícono (emoji)", "emoji", ayuda="Elige entre todos los emojis (con buscador) o pega uno directamente."),
             campo("color", "Color", "color"),
             campo("presupuesto_sugerido", "Presupuesto sugerido mensual", "monto"),
         ]
@@ -234,7 +234,7 @@ class Categorias(Seccion):
             db.session.add(obj)
         obj.padre = padre
         obj.nombre, obj.tipo, obj.color = nombre, tipo, color
-        obj.icono = (form.get("icono") or "").strip()[:8] or "🏷️"
+        obj.icono = (form.get("icono") or "").strip()[:16] or "🏷️"
         obj.presupuesto_sugerido = v.monto_opcional(form.get("presupuesto_sugerido"), "Presupuesto sugerido")
         return "Categoría creada." if nueva else "Categoría actualizada."
 

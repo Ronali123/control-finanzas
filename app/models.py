@@ -28,7 +28,7 @@ class Categoria(db.Model):
     nombre = db.Column(db.String(80), nullable=False)
     tipo = db.Column(db.String(10), nullable=False, default="gasto")
     color = db.Column(db.String(7), nullable=False, default="#64748b")
-    icono = db.Column(db.String(8), nullable=False, default="🏷️")
+    icono = db.Column(db.String(16), nullable=False, default="🏷️")
     presupuesto_sugerido = db.Column(db.Integer)
     activa = db.Column(db.Boolean, nullable=False, default=True)
     # Categoría general a la que pertenece (solo dos niveles). Vacío = es una categoría general o va sola.
