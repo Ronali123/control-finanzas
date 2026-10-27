@@ -1,6 +1,8 @@
 {% extends 'base.html' %}
 {% block titulo %}Editar gasto programado{% endblock %}
 
+{% block atributos_cuerpo %}data-edicion{% endblock %}
+
 {% block contenido %}
 {% set val = valores if valores else {'nombre': gasto.nombre, 'categoria_id': gasto.categoria_id, 'monto': gasto.monto, 'dia_vencimiento': gasto.dia_vencimiento, 'cuenta_id': gasto.cuenta_id, 'tipo': gasto.tipo} %}
 <div class="encabezado-pagina"><h1>Editar gasto programado</h1></div>

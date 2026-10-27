@@ -2,10 +2,12 @@
 {% from '_macros.html' import campo, boton_icono_post, enlace_icono %}
 {% block titulo %}Configuración · {{ s.titulo }}{% endblock %}
 
-{% block contenido %}
-<div class="encabezado-pagina"><h1>Configuración</h1></div>
+{% block atributos_cuerpo %}{{ 'data-edicion' if editando or request.method == 'POST' or request.args.get('padre') }}{% endblock %}
 
-<nav class="pestanas" aria-label="Secciones de configuración">
+{% block contenido %}
+<div class="encabezado-pagina no-modal"><h1>Configuración</h1></div>
+
+<nav class="pestanas no-modal" aria-label="Secciones de configuración">
   {% for x in secciones %}
     <a href="{{ url_for('configuracion.seccion', clave=x.clave) }}" class="{{ 'activo' if x.clave == s.clave }}">{{ x.titulo }}</a>
   {% endfor %}
@@ -13,12 +15,12 @@
 </nav>
 
 <section class="panel">
-  <h2>{{ s.titulo }}</h2>
-  {% if s.ayuda %}<p class="ayuda">{{ s.ayuda }}</p>{% endif %}
+  <h2 class="no-modal">{{ s.titulo }}</h2>
+  {% if s.ayuda %}<p class="ayuda no-modal">{{ s.ayuda }}</p>{% endif %}
 
   {% if not s.solo_formulario %}
     {% if filas %}
-    <div class="tabla-scroll">
+    <div class="tabla-scroll no-modal">
     <table class="tabla">
       <thead><tr>{% for col in s.columnas %}<th>{{ col }}</th>{% endfor %}<th></th></tr></thead>
       <tbody>
@@ -28,7 +30,7 @@
             {% if celda is string %}<td>{{ celda }}</td>{% else %}<td class="{{ celda[1] }}">{{ celda[0] }}</td>{% endif %}
           {% endfor %}
           <td class="acciones-fila">
-            {% if f.sub_de %}<a class="btn chico secundario" href="{{ url_for('configuracion.seccion', clave=s.clave, padre=f.sub_de) }}#formulario">+ Subcategoría</a>{% endif %}
+            {% if f.sub_de %}<a class="btn chico secundario" href="{{ url_for('configuracion.seccion', clave=s.clave, padre=f.sub_de) }}" data-modal>+ Subcategoría</a>{% endif %}
             {{ enlace_icono(url_for('configuracion.seccion', clave=s.clave, editar=f.id), 'editar', 'Editar') }}
             {% if f.activo %}
               {{ boton_icono_post(url_for('configuracion.eliminar', clave=s.clave, id=f.id), 'eliminar', 'Eliminar', 'peligro',
@@ -43,7 +45,7 @@
     </table>
     </div>
     {% else %}
-      <p class="vacio">Aún no hay registros. Agrega el primero abajo.</p>
+      <p class="vacio no-modal">Aún no hay registros. Agrega el primero abajo.</p>
     {% endif %}
     <h3 id="formulario">{{ 'Editar' if editando else ('Agregar' ~ (' categoría o subcategoría' if s.clave == 'categorias' else '')) }}</h3>
   {% endif %}

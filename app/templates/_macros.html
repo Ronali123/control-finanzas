@@ -24,7 +24,7 @@
 
 {# Enlace con ícono (editar, ir a...) #}
 {% macro enlace_icono(url, ico, titulo, clase='') -%}
-  <a class="btn-icono {{ clase }}" href="{{ url }}" title="{{ titulo }}" aria-label="{{ titulo }}">{{ icono(ico) }}</a>
+  <a class="btn-icono {{ clase }}" href="{{ url }}" title="{{ titulo }}" aria-label="{{ titulo }}" {{ 'data-modal' if ico == 'editar' }}>{{ icono(ico) }}</a>
 {%- endmacro %}
 
 {# Monto con color: verde si es positivo, rojo si es negativo #}

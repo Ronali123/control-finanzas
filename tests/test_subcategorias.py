@@ -74,3 +74,9 @@ def test_mas_subcategoria_abre_el_formulario_con_la_categoria_elegida(client):
     general = Categoria.query.filter_by(nombre="Alimentación").one()
     html = client.get(f"/configuracion/categorias?padre={general.id}").get_data(as_text=True)
     assert "+ Subcategoría" in html and f'<option value="{general.id}" selected' in html and "Es subcategoría de" in html
+
+
+def test_los_enlaces_de_editar_abren_en_ventana_y_las_paginas_de_edicion_se_marcan(client, base):
+    assert "data-modal" in client.get("/configuracion/categorias").get_data(as_text=True)
+    assert "<body data-edicion>" in client.get(f"/configuracion/categorias?editar={base['supermercado'].id}").get_data(as_text=True)
+    assert "data-edicion" not in client.get("/configuracion/categorias").get_data(as_text=True).split("<body")[1].split(">")[0]

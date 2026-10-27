@@ -7,13 +7,15 @@
   <script>
     /* Aplica el tema guardado antes de pintar, para evitar el parpadeo */
     try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.tema = t; } catch (e) {}
+    /* Dentro de la ventana de edición (iframe) se oculta el marco de la aplicación */
+    if (window.self !== window.top) document.documentElement.classList.add('en-modal');
   </script>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%B0%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
 </head>
-<body>
+<body {% block atributos_cuerpo %}{% endblock %}>
   {% set ep = request.endpoint or '' %}
-  <header class="barra">
+  <header class="barra no-modal">
     <a class="marca" href="{{ url_for('dashboard.index') }}">💰 Finanzas</a>
     <nav class="menu" aria-label="Navegación principal">
       <a href="{{ url_for('dashboard.index') }}" class="{{ 'activo' if ep.startswith('dashboard') }}">Dashboard</a>
@@ -37,7 +39,7 @@
   </main>
 
   {# Registro rápido: botón flotante + diálogo (monto, categoría, cuenta) #}
-  <button class="fab" id="abrir-rapido" type="button" aria-haspopup="dialog">+ Gasto</button>
+  <button class="fab no-modal" id="abrir-rapido" type="button" aria-haspopup="dialog">+ Gasto</button>
   <dialog id="dialogo-rapido" aria-labelledby="titulo-rapido">
     <form method="post" action="{{ url_for('movimientos.rapido') }}" class="formulario">
       <h2 id="titulo-rapido">Registrar gasto</h2>
@@ -70,6 +72,7 @@
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
   <script src="{{ url_for('static', filename='js/mes_afecta.js') }}"></script>
   <script src="{{ url_for('static', filename='js/selector_categoria.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/modal_edicion.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

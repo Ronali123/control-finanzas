@@ -256,3 +256,12 @@ details.agregar { margin: .6rem 0; }
 
 .par-categoria { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; }
 .par-categoria [hidden] { display: none; }
+
+/* Ventana de edición (modal con iframe) */
+.dialogo-edicion { width: min(720px, 96vw); padding: 0; overflow: hidden; }
+.dialogo-edicion iframe { display: block; width: 100%; border: 0; background: transparent; }
+.dialogo-edicion .cerrar-dialogo { position: absolute; top: .4rem; right: .5rem; z-index: 1; border: 0; background: transparent; color: var(--texto); font-size: 1.2rem; cursor: pointer; }
+.en-modal .no-modal { display: none !important; }
+.en-modal body { background: transparent; }
+.en-modal .contenedor { padding: .8rem 1rem 1rem; max-width: none; }
+.en-modal .panel { border: 0; box-shadow: none; padding: 0; margin: 0; background: transparent; }
