@@ -35,6 +35,18 @@
 {# Campo de formulario a partir de la especificación de configuración #}
 {% macro campo(c, valores) -%}
   {% set val = valores.get(c.nombre, '') %}
+  {% if c.tipo == 'emoji' %}
+  {# el selector de emojis lleva botones: va fuera de <label> para que un clic no enfoque el campo #}
+  <div class="campo" data-emoji>
+    <span class="etiqueta">{{ c.etiqueta }}</span>
+    <div class="emoji-fila">
+      <input type="text" name="{{ c.nombre }}" value="{{ val }}" maxlength="8" class="emoji-campo" autocomplete="off" aria-label="{{ c.etiqueta }}">
+      <button type="button" class="btn secundario chico" data-emoji-abrir aria-expanded="false">Elegir emoji</button>
+    </div>
+    <div class="emoji-panel" data-emoji-panel hidden></div>
+    {% if c.ayuda %}<small class="ayuda">{{ c.ayuda }}</small>{% endif %}
+  </div>
+  {% else %}
   <label class="campo">
     <span class="etiqueta">{{ c.etiqueta }}{% if c.requerido %} <abbr title="Obligatorio">*</abbr>{% endif %}</span>
     {% if c.tipo == 'select' %}
@@ -64,6 +76,7 @@
     {% endif %}
     {% if c.ayuda %}<small class="ayuda">{{ c.ayuda }}</small>{% endif %}
   </label>
+  {% endif %}
 {%- endmacro %}
 
 {# Botón que envía un POST (para eliminar, reactivar, deshacer...) #}

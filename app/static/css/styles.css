@@ -268,3 +268,12 @@ details.agregar { margin: .6rem 0; }
 
 .encabezado-panel { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem; margin-bottom: .4rem; }
 .encabezado-panel h2 { margin: 0; }
+
+/* Selector de emojis */
+.emoji-fila { display: flex; gap: .5rem; align-items: center; }
+.emoji-campo { width: 5rem; text-align: center; font-size: 1.4rem; }
+.emoji-panel { margin-top: .5rem; max-height: 13rem; overflow-y: auto; border: 1px solid var(--borde); border-radius: 10px; padding: .5rem; background: var(--superficie-2); }
+.emoji-panel h4 { margin: .4rem 0 .2rem; font-size: .75rem; color: var(--texto-suave, var(--texto)); opacity: .75; }
+.emoji-panel .emojis { display: flex; flex-wrap: wrap; gap: .15rem; }
+.emoji-panel button { font-size: 1.4rem; line-height: 1; padding: .3rem; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
+.emoji-panel button:hover, .emoji-panel button:focus-visible { background: var(--borde); }

@@ -88,3 +88,8 @@ def test_agregar_es_un_boton_arriba_que_abre_el_formulario_en_ventana(client, ba
     assert 'name="nombre"' in client.get("/configuracion/categorias?nueva=1").get_data(as_text=True)
     assert "+ Agregar gasto" in client.get("/programados/").get_data(as_text=True)
     assert "Agregar gasto programado" in client.get("/programados/nuevo").get_data(as_text=True)
+
+
+def test_el_icono_de_la_categoria_tiene_selector_de_emojis(client):
+    html = client.get("/configuracion/categorias?nueva=1").get_data(as_text=True)
+    assert "data-emoji-abrir" in html and 'name="icono"' in html
