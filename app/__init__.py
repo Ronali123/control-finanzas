@@ -26,8 +26,8 @@ def crear_app(config: dict | None = None) -> Flask:
     db.init_app(app)
     from . import models  # noqa: F401  (registra las tablas)
 
-    from .routes import configuracion, dashboard, movimientos, presupuesto, programados, tarjetas
-    for modulo in (dashboard, movimientos, programados, tarjetas, presupuesto, configuracion):
+    from .routes import ahorro, configuracion, dashboard, movimientos, presupuesto, programados, tarjetas
+    for modulo in (dashboard, movimientos, programados, tarjetas, presupuesto, ahorro, configuracion):
         app.register_blueprint(modulo.bp)
 
     _registrar_filtros(app)

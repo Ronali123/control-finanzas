@@ -7,7 +7,7 @@ from ..db import db
 from ..models import (
     Categoria, Credito, GastoProgramado, IngresoProgramado, InstanciaGastoProgramado, Movimiento,
 )
-from . import ajustes, fechas, tarjetas
+from . import ahorro, ajustes, fechas, tarjetas
 from .disponible import EntradaDisponible, calcular_disponible
 from .programados import credito_vigente, monto_estimado
 from .saldos import saldos_de_cuentas
@@ -53,7 +53,7 @@ def resumen_mes(hoy: date, mes: str | None = None) -> dict:
 
     entrada = EntradaDisponible(
         ingresos_recibidos=recibidos, ingresos_esperados=esperados, gastado_hasta_hoy=gastado,
-        comprometido_pendiente=comprometido, ahorro_planificado=ajustes.ahorro_mensual(),
+        comprometido_pendiente=comprometido, ahorro_planificado=ahorro.planificado_del_mes(mes),
         hoy=hoy, proximo_ingreso=fechas.proximo_ingreso(hoy, [ip.fecha_en for ip in activos]),
     )
     resultado = calcular_disponible(entrada)

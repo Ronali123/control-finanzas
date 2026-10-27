@@ -70,6 +70,16 @@ mes de la fecha, pero puedes cambiarlo: el sueldo del 25/10 que paga noviembre s
   El «disponible por día» solo se calcula para el mes activo.
 - Los gastos programados se generan para el mes en curso, el mes activo y el siguiente.
 
+## Ahorro del mes (caja fuerte)
+
+El ahorro mensual funciona como un gasto programado: mientras no lo resuelves resta del disponible como «planificado». En el Dashboard:
+
+- **🔒 Guardar ahorro:** eliges monto real, cuenta de ahorro, fecha y mes que afecta. Crea una transferencia desde tu cuenta principal
+  (no es gasto) y el ahorro queda «guardado». Desde entonces resta el monto real: si guardas más o menos que lo planificado,
+  el disponible sube o baja por la diferencia.
+- **No ahorrar este mes:** el ahorro del mes pasa a $0 y todo vuelve al disponible.
+- Ambas opciones se pueden deshacer. Borrar la transferencia desde Movimientos también deshace el guardado.
+
 ## Tarjetas de crédito: cómo funciona
 
 La idea es comprar con la tarjeta y **pagar lo contado antes del cierre**, para que no se facture y no pagues intereses.

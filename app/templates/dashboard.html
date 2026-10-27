@@ -68,9 +68,40 @@
     <small>Gastos programados sin pagar{% if cuotas_tarjeta.por_pagar %} + {{ cuotas_tarjeta.por_pagar|clp }} por pagar con tarjeta{% endif %} <a href="{{ url_for('programados.lista') }}">ver</a></small>
   </article>
   <article class="kpi kpi-ahorro">
+  {% if ahorro_guardado and ahorro_guardado.estado == 'omitido' %}
+    <span class="kpi-titulo">Sin ahorro este mes</span>
+    <strong>{{ e.ahorro_planificado|clp }}</strong>
+    <small>Los {{ ahorro_mensual|clp }} planificados volvieron a tu disponible.
+      <form method="post" action="{{ url_for('ahorro.deshacer', mes=mes) }}" class="en-linea"><button class="btn chico secundario">Volver a planificar</button></form></small>
+  {% elif ahorro_guardado %}
+    <span class="kpi-titulo">🔒 Ahorro guardado</span>
+    <strong>{{ e.ahorro_planificado|clp }}</strong>
+    <small>Enviado a {{ ahorro_guardado.movimiento.cuenta_destino.nombre }} el {{ ahorro_guardado.movimiento.fecha|fecha_corta }}{% if ahorro_guardado.monto != ahorro_mensual %} (planificado {{ ahorro_mensual|clp }}){% endif %}
+      <form method="post" action="{{ url_for('ahorro.deshacer', mes=mes) }}" class="en-linea"><button class="btn chico secundario">Deshacer</button></form></small>
+  {% else %}
     <span class="kpi-titulo">− Ahorro planificado</span>
     <strong>{{ e.ahorro_planificado|clp }}</strong>
     <small>Se aparta cada mes <a href="{{ url_for('configuracion.seccion', clave='parametros') }}">cambiar</a></small>
+    {% if cuentas_ahorro and principal %}
+    <details class="guardar-ahorro">
+      <summary>🔒 Guardar ahorro</summary>
+      <form method="post" action="{{ url_for('ahorro.guardar') }}" class="formulario-chico">
+        <label class="campo"><span class="etiqueta">Monto real</span>
+          <input type="text" inputmode="numeric" data-miles name="monto" value="{{ e.ahorro_planificado|miles }}" required></label>
+        <label class="campo"><span class="etiqueta">Enviar a</span>
+          <select name="cuenta_destino_id" required>{% for c in cuentas_ahorro %}<option value="{{ c.id }}">{{ c.nombre }}</option>{% endfor %}</select></label>
+        <label class="campo"><span class="etiqueta">Fecha</span>
+          <input type="date" name="fecha" value="{{ hoy.isoformat() }}" max="{{ hoy.isoformat() }}" required></label>
+        <label class="campo"><span class="etiqueta">Mes que afecta</span>
+          <input type="month" name="mes" value="{{ mes }}" data-mes-afecta required></label>
+        <button class="btn primario chico">Guardar</button>
+      </form>
+    </details>
+    {% endif %}
+    {% if e.ahorro_planificado %}
+    <form method="post" action="{{ url_for('ahorro.omitir', mes=mes) }}" class="en-linea"><button class="btn chico secundario">No ahorrar este mes</button></form>
+    {% endif %}
+  {% endif %}
   </article>
 </section>
 

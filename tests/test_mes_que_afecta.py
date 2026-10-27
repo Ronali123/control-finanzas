@@ -119,3 +119,66 @@ def test_el_dashboard_navega_por_mes_y_responde(client, base, app):
     assert "Volver a" in html and "un mes futuro" in html
     assert client.get("/?mes=basura").status_code == 200
     assert client.get("/programados/?mes=2026-12").status_code == 200
+
+
+# --- ahorro del mes: guardar o no ahorrar -------------------------------------------------------
+
+def _ahorro(app, base, monto=300_000):
+    from app.services import ajustes
+    from app.models import Cuenta
+    ajustes.guardar(ajustes.AHORRO_MENSUAL, monto)
+    db.session.commit()
+    return Cuenta.query.filter_by(tipo="ahorro").one()
+
+
+def test_guardar_el_ahorro_envia_la_plata_y_resta_el_monto_real(base, app):
+    from app.services import ahorro
+    from app.services.saldos import saldos_de_cuentas
+    destino = _ahorro(app, base)
+    assert consultas.resumen_mes(HOY, "2026-11")["entrada"].ahorro_planificado == 300_000
+    ahorro.guardar("2026-11", 350_000, date(2026, 10, 26), base["principal"], destino)
+    assert consultas.resumen_mes(HOY, "2026-11")["entrada"].ahorro_planificado == 350_000   # el monto real, no el planificado
+    mov = Movimiento.query.one()
+    assert (mov.tipo, mov.mes) == ("transferencia", "2026-11")
+    s = saldos_de_cuentas()
+    assert s[destino.id] == 1_350_000 and s[base["principal"].id] == 500_000 - 350_000
+
+
+def test_no_ahorrar_este_mes_devuelve_todo_al_disponible_y_se_puede_deshacer(base, app):
+    from app.services import ahorro
+    _ahorro(app, base)
+    antes = consultas.resumen_mes(HOY, "2026-11")["resultado"].disponible_real
+    ahorro.omitir("2026-11")
+    assert consultas.resumen_mes(HOY, "2026-11")["resultado"].disponible_real == antes + 300_000
+    assert Movimiento.query.count() == 0
+    ahorro.deshacer(ahorro.del_mes("2026-11"))
+    assert consultas.resumen_mes(HOY, "2026-11")["resultado"].disponible_real == antes
+
+
+def test_deshacer_el_ahorro_guardado_borra_la_transferencia(base, app):
+    from app.services import ahorro
+    destino = _ahorro(app, base)
+    ahorro.guardar("2026-11", 300_000, date(2026, 10, 26), base["principal"], destino)
+    ahorro.deshacer(ahorro.del_mes("2026-11"))
+    assert Movimiento.query.count() == 0 and ahorro.del_mes("2026-11") is None
+
+
+def test_ahorro_desde_el_dashboard(client, base, app):
+    from app.models import AhorroGuardado, Cuenta
+    destino = _ahorro(app, base)
+    r = client.post("/ahorro/guardar", data={"monto": "300.000", "cuenta_destino_id": destino.id,
+                                             "fecha": "2026-10-17", "mes": "2026-11"})
+    assert r.status_code == 302 and AhorroGuardado.query.one().estado == "guardado"
+    assert "Ahorro guardado" in client.get("/?mes=2026-11").get_data(as_text=True)
+    client.post("/ahorro/2026-11/deshacer")
+    client.post("/ahorro/2026-11/omitir")
+    assert AhorroGuardado.query.one().estado == "omitido"
+    assert "Sin ahorro este mes" in client.get("/?mes=2026-11").get_data(as_text=True)
+
+
+def test_borrar_la_transferencia_del_ahorro_lo_deshace(client, base, app):
+    from app.services import ahorro
+    destino = _ahorro(app, base)
+    ahorro.guardar("2026-11", 300_000, date(2026, 10, 17), base["principal"], destino)
+    client.post(f"/movimientos/{Movimiento.query.one().id}/eliminar")
+    assert ahorro.del_mes("2026-11") is None and Movimiento.query.count() == 0

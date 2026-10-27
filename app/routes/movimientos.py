@@ -4,7 +4,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from ..db import db
 from ..models import Categoria, CompraTarjeta, Cuenta, IngresoProgramado, Movimiento, TarjetaCredito
 from ..reloj import hoy
-from ..services import consultas, fechas, programados, tarjetas, validacion as v
+from ..services import ahorro, consultas, fechas, programados, tarjetas, validacion as v
 from ..services.programados import ErrorNegocio
 from ..services.validacion import ErrorValidacion
 
@@ -178,6 +178,9 @@ def editar(id: int):
     if programados.instancia_de_movimiento(movimiento.id) is not None:
         flash("Este movimiento viene de un gasto programado. Para cambiarlo, deshaz el pago en Gastos programados y vuelve a pagarlo.", "error")
         return redirect(url_for("movimientos.lista"))
+    if ahorro.de_movimiento(movimiento.id) is not None:
+        flash("Este movimiento es el ahorro guardado del mes. Para cambiarlo, deshazlo en el Dashboard y vuelve a guardarlo.", "error")
+        return redirect(url_for("movimientos.lista"))
     if not movimiento.editable:
         flash("Los movimientos de tarjeta no se editan aquí: bórralo y regístralo de nuevo, o corrige el estado de cuenta en Tarjetas.", "error")
         return redirect(url_for("movimientos.lista"))
@@ -204,6 +207,9 @@ def eliminar(id: int):
     if instancia is not None:
         programados.deshacer_pago(instancia)  # el gasto programado vuelve a quedar pendiente
         flash("Pago deshecho: el gasto programado quedó pendiente otra vez.", "ok")
+    elif (guardado := ahorro.de_movimiento(movimiento.id)) is not None:
+        ahorro.deshacer(guardado)
+        flash("Ahorro deshecho: vuelve a quedar como planificado.", "ok")
     elif movimiento.compra_tarjeta_id is not None:
         tarjetas.eliminar_compra(db.session.get(CompraTarjeta, movimiento.compra_tarjeta_id))
         flash("Compra con tarjeta eliminada (con todas sus cuotas).", "ok")

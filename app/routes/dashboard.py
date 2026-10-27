@@ -3,7 +3,7 @@ from flask import Blueprint, render_template, request
 
 from ..models import Credito, Cuenta, TarjetaCredito
 from ..reloj import hoy
-from ..services import consultas, fechas, presupuesto, programados, tarjetas
+from ..services import ahorro, ajustes, consultas, fechas, presupuesto, programados, tarjetas
 
 bp = Blueprint("dashboard", __name__)
 
@@ -32,6 +32,8 @@ def index():
         r=resumen["resultado"], e=resumen["entrada"], mes=mes, mes_activo=activo,
         mes_anterior=fechas.mes_anterior(mes), mes_siguiente=fechas.mes_despues(mes),
         mes_ingreso_sugerido=fechas.mes_sugerido_ingreso(fecha_hoy),
+        ahorro_guardado=ahorro.del_mes(mes), ahorro_mensual=ajustes.ahorro_mensual(),
+        cuentas_ahorro=sorted((c for c in cuentas if c.tipo == "ahorro"), key=lambda c: c.nombre),
         ingresos_por_recibir=resumen["ingresos_por_recibir"],
         fecha_ingreso_esperado=resumen["fecha_ingreso_esperado"],
         cuentas=cuentas, cuentas_resumen=cuentas_resumen,

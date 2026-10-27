@@ -96,6 +96,18 @@ def _mes_por_defecto(mapper, conexion, mov):
         mov.mes = fechas.mes_clave(mov.fecha)
 
 
+class AhorroGuardado(db.Model):
+    """Decisión sobre el ahorro de un mes: guardado (enviado a una cuenta de ahorro, la caja fuerte) u omitido (no se ahorra
+    este mes). Sin registro, el ahorro del mes solo está planificado."""
+    id = db.Column(db.Integer, primary_key=True)
+    mes = db.Column(db.String(7), nullable=False, unique=True)  # 'YYYY-MM'
+    monto = db.Column(db.Integer, nullable=False)               # monto real guardado (0 si se omitió)
+    estado = db.Column(db.String(10), nullable=False, default="guardado")  # guardado | omitido
+    movimiento_id = db.Column(db.Integer, db.ForeignKey("movimiento.id"))  # la transferencia; vacío si se omitió
+
+    movimiento = db.relationship("Movimiento")
+
+
 class GastoProgramado(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     nombre = db.Column(db.String(80), nullable=False)
