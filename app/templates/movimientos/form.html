@@ -33,7 +33,7 @@
       <span class="etiqueta">Categoría *</span>
       <select name="categoria_id">
         {% for c in categorias %}
-          <option value="{{ c.id }}" data-tipo="{{ c.tipo }}" {{ 'selected' if valores.get('categoria_id')|string == c.id|string }}>{{ c.icono }} {{ c.nombre }}</option>
+          <option value="{{ c.id }}" data-tipo="{{ c.tipo }}" {{ 'selected' if valores.get('categoria_id')|string == c.id|string }}>{{ c.etiqueta }}</option>
         {% endfor %}
       </select>
     </label>

@@ -92,6 +92,13 @@ Configuración → Respaldos. Al abrir la aplicación se guarda una copia autom�
 y puedes crear una manual con «Respaldar ahora» o descargar cualquiera. Para restaurar, cierra la aplicación y reemplaza `data/finanzas.db`
 por una copia.
 
+## Categorías generales y subcategorías
+
+En Configuración → Categorías puedes crear una categoría general (por ejemplo «Alimentación») y, en cada categoría que ya tengas
+(Carnes, Huevos…), elegir su «Categoría general». Son dos niveles; los movimientos, presupuestos y gastos programados siguen apuntando
+a la categoría de siempre, así que agrupar no cambia ningún dato. Al elegir categoría se muestra como «Alimentación › Carnes».
+Una general con subcategorías no se puede eliminar ni meter dentro de otra. Los totales por general llegarán con los reportes (Fase 4).
+
 ## Tarjetas de crédito: cómo funciona
 
 La idea es comprar con la tarjeta y **pagar lo contado antes del cierre**, para que no se facture y no pagues intereses.

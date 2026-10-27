@@ -12,7 +12,7 @@
       <option value="variable_recurrente" {{ 'selected' if val.get('tipo') == 'variable_recurrente' }}>Variable recurrente (luz, agua, gas)</option>
     </select></label>
   <label class="campo"><span class="etiqueta">Categoría *</span>
-    <select name="categoria_id" required>{% for c in categorias %}<option value="{{ c.id }}" {{ 'selected' if val.get('categoria_id')|string == c.id|string }}>{{ c.icono }} {{ c.nombre }}</option>{% endfor %}</select></label>
+    <select name="categoria_id" required>{% for c in categorias %}<option value="{{ c.id }}" {{ 'selected' if val.get('categoria_id')|string == c.id|string }}>{{ c.etiqueta }}</option>{% endfor %}</select></label>
   <label class="campo"><span class="etiqueta">Monto mensual (o estimado inicial) *</span>
     <input type="text" inputmode="numeric" data-miles name="monto" value="{{ val.get('monto')|miles if val.get('monto') is integer else val.get('monto', '') }}" required></label>
   <label class="campo"><span class="etiqueta">Día de vencimiento *</span><input type="number" name="dia_vencimiento" min="1" max="31" value="{{ val.get('dia_vencimiento', '') }}" required></label>

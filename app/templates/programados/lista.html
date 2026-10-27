@@ -103,7 +103,7 @@
     <label class="campo"><span class="etiqueta">Tipo *</span>
       <select name="tipo"><option value="fijo">Fijo (mismo monto cada mes)</option><option value="variable_recurrente">Variable recurrente (luz, agua, gas)</option></select></label>
     <label class="campo"><span class="etiqueta">Categoría *</span>
-      <select name="categoria_id" required>{% for c in categorias %}<option value="{{ c.id }}">{{ c.icono }} {{ c.nombre }}</option>{% endfor %}</select></label>
+      <select name="categoria_id" required>{% for c in categorias %}<option value="{{ c.id }}">{{ c.etiqueta }}</option>{% endfor %}</select></label>
     <label class="campo"><span class="etiqueta">Monto mensual (o estimado inicial) *</span><input type="text" inputmode="numeric" data-miles name="monto" placeholder="$0" required></label>
     <label class="campo"><span class="etiqueta">Día de vencimiento *</span><input type="number" name="dia_vencimiento" min="1" max="31" required></label>
     <label class="campo"><span class="etiqueta">Se paga desde</span>

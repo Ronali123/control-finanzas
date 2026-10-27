@@ -48,7 +48,7 @@
       <label class="campo">
         <span class="etiqueta">Categoría</span>
         <select name="categoria_id" required>
-          {% for c in categorias_rapido %}<option value="{{ c.id }}">{{ c.icono }} {{ c.nombre }}</option>{% endfor %}
+          {% for c in categorias_rapido %}<option value="{{ c.id }}">{{ c.etiqueta }}</option>{% endfor %}
         </select>
       </label>
       {% with valores = {} %}{% include '_medio_pago.html' %}{% endwith %}

@@ -173,13 +173,15 @@ class Cuentas(Seccion):
 
 class Categorias(Seccion):
     clave, titulo = "categorias", "Categorías"
-    ayuda = "Sirven para ver en qué gastas. «Presupuesto sugerido» se usa desde la Fase 2."
-    columnas = ["Categoría", "Tipo", "Presupuesto sugerido", "Estado"]
+    ayuda = ("Sirven para ver en qué gastas. Para agrupar, crea una categoría general (por ejemplo Alimentación) y, en cada "
+             "categoría que quieras meter dentro, elige su «Categoría general». «Presupuesto sugerido» se usa en Presupuesto.")
+    columnas = ["Categoría", "Tipo", "Categoría general", "Presupuesto sugerido", "Estado"]
     modelo = Categoria
 
     def filas(self):
-        cats = sorted(Categoria.query.all(), key=lambda c: (not c.activa, c.tipo, c.nombre))
-        return [_fila(c.id, [f"{c.icono} {c.nombre}", c.tipo.capitalize(),
+        cats = sorted(Categoria.query.all(), key=lambda c: (not c.activa, c.tipo, (c.padre or c).nombre, c.padre is not None, c.nombre))
+        return [_fila(c.id, [("   ↳ " if c.padre else "") + f"{c.icono} {c.nombre}", c.tipo.capitalize(),
+                             c.padre.nombre if c.padre else ("(general)" if c.subcategorias else "—"),
                              clp(c.presupuesto_sugerido) if c.presupuesto_sugerido else "—",
                              "Activa" if c.activa else "Archivada"], c.activa) for c in cats]
 
@@ -187,6 +189,12 @@ class Categorias(Seccion):
         return [
             campo("nombre", "Nombre", requerido=True),
             campo("tipo", "Tipo", "select", [(t, t.capitalize()) for t in TIPOS_CATEGORIA], True),
+            campo("padre_id", "Categoría general", "select",
+                  [("", "— Ninguna (va sola o es general) —")] + [
+                      (str(c.id), f"{c.icono} {c.nombre}") for c in
+                      Categoria.query.filter(Categoria.padre_id.is_(None), Categoria.activa.is_(True),
+                                             Categoria.id != (obj.id if obj else 0)).order_by(Categoria.nombre)],
+                  ayuda="Para que esta categoría quede dentro de otra más general (debe ser del mismo tipo)."),
             campo("icono", "Ícono (emoji)"),
             campo("color", "Color", "color"),
             campo("presupuesto_sugerido", "Presupuesto sugerido mensual", "monto"),
@@ -196,7 +204,7 @@ class Categorias(Seccion):
         if obj is None:
             return {"tipo": "gasto", "color": "#64748b", "icono": "🏷️"}
         return {"nombre": obj.nombre, "tipo": obj.tipo, "icono": obj.icono, "color": obj.color,
-                "presupuesto_sugerido": obj.presupuesto_sugerido or ""}
+                "padre_id": obj.padre_id or "", "presupuesto_sugerido": obj.presupuesto_sugerido or ""}
 
     def guardar(self, obj, form):
         nombre = v.requerido(form.get("nombre"), "Nombre", 80)
@@ -204,16 +212,30 @@ class Categorias(Seccion):
         color = (form.get("color") or "#64748b").strip()
         if len(color) != 7 or not color.startswith("#"):
             raise ErrorValidacion("Color: formato inválido.")
+        padre = None
+        if (form.get("padre_id") or "").strip():
+            padre = db.session.get(Categoria, int(form["padre_id"])) if str(form["padre_id"]).isdigit() else None
+            if padre is None or padre.padre_id is not None or (obj is not None and padre.id == obj.id):
+                raise ErrorValidacion("Categoría general: elige una categoría general válida.")
+            if padre.tipo != tipo:
+                raise ErrorValidacion("Categoría general: debe ser del mismo tipo (ingreso o gasto).")
+            if obj is not None and obj.subcategorias:
+                raise ErrorValidacion("Esta categoría ya tiene subcategorías: no puede quedar dentro de otra.")
+        elif obj is not None and obj.subcategorias and tipo != obj.tipo:
+            raise ErrorValidacion("Esta categoría tiene subcategorías: no puedes cambiarle el tipo.")
         nueva = obj is None
         if nueva:
             obj = Categoria()
             db.session.add(obj)
+        obj.padre = padre
         obj.nombre, obj.tipo, obj.color = nombre, tipo, color
         obj.icono = (form.get("icono") or "").strip()[:8] or "🏷️"
         obj.presupuesto_sugerido = v.monto_opcional(form.get("presupuesto_sugerido"), "Presupuesto sugerido")
         return "Categoría creada." if nueva else "Categoría actualizada."
 
     def borrar(self, obj):
+        if any(s.activa for s in obj.subcategorias):
+            raise ErrorValidacion("Esta categoría general tiene subcategorías: sácalas de ella (o elimínalas) primero.")
         en_uso = (Movimiento.query.filter_by(categoria_id=obj.id).first()
                   or GastoProgramado.query.filter_by(categoria_id=obj.id).first()
                   or IngresoProgramado.query.filter_by(categoria_id=obj.id).first())

@@ -31,6 +31,15 @@ class Categoria(db.Model):
     icono = db.Column(db.String(8), nullable=False, default="🏷️")
     presupuesto_sugerido = db.Column(db.Integer)
     activa = db.Column(db.Boolean, nullable=False, default=True)
+    # Categoría general a la que pertenece (solo dos niveles). Vacío = es una categoría general o va sola.
+    padre_id = db.Column(db.Integer, db.ForeignKey("categoria.id"))
+
+    padre = db.relationship("Categoria", remote_side=[id], backref="subcategorias")
+
+    @property
+    def etiqueta(self) -> str:
+        """Ícono y nombre; las subcategorías se muestran como «General › Sub»."""
+        return f"{self.icono} {self.padre.nombre} › {self.nombre}" if self.padre else f"{self.icono} {self.nombre}"
 
 
 class PresupuestoMensual(db.Model):

@@ -27,7 +27,7 @@
   <label class="campo"><span class="etiqueta">Categoría</span>
     <select name="categoria">
       <option value="">Todas</option>
-      {% for c in categorias %}<option value="{{ c.id }}" {{ 'selected' if filtros.categoria|string == c.id|string }}>{{ c.icono }} {{ c.nombre }}</option>{% endfor %}
+      {% for c in categorias %}<option value="{{ c.id }}" {{ 'selected' if filtros.categoria|string == c.id|string }}>{{ c.etiqueta }}</option>{% endfor %}
     </select>
   </label>
   <label class="campo"><span class="etiqueta">Cuenta</span>

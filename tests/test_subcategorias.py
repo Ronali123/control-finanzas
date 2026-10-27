@@ -1,0 +1,53 @@
+"""Categorías generales y subcategorías (dos niveles)."""
+from app import db
+from app.models import Categoria
+
+
+def _crear(client, nombre, **extra):
+    return client.post("/configuracion/categorias/guardar", data={"nombre": nombre, "tipo": "gasto", "color": "#64748b", **extra},
+                       follow_redirects=True).get_data(as_text=True)
+
+
+def test_se_crea_una_general_y_se_agrupan_subcategorias(client):
+    _crear(client, "Alimentación")
+    general = Categoria.query.filter_by(nombre="Alimentación").one()
+    _crear(client, "Carnes", padre_id=general.id)
+    _crear(client, "Huevos", padre_id=general.id)
+    carnes = Categoria.query.filter_by(nombre="Carnes").one()
+    assert carnes.padre_id == general.id and {s.nombre for s in general.subcategorias} == {"Carnes", "Huevos"}
+    assert carnes.etiqueta.endswith("Alimentación › Carnes")
+    html = client.get("/configuracion/categorias").get_data(as_text=True)
+    assert "↳" in html and "(general)" in html
+
+
+def test_una_categoria_existente_pasa_a_ser_subcategoria_sin_perder_sus_datos(client, base):
+    _crear(client, "Alimentación")
+    general = Categoria.query.filter_by(nombre="Alimentación").one()
+    sup = base["supermercado"]
+    client.post("/configuracion/categorias/guardar", data={"id": sup.id, "nombre": sup.nombre, "tipo": sup.tipo,
+                                                          "color": sup.color, "padre_id": general.id})
+    assert db.session.get(Categoria, sup.id).padre_id == general.id
+
+
+def test_reglas_de_agrupacion(client):
+    _crear(client, "Alimentación")
+    _crear(client, "Carnes", padre_id=Categoria.query.filter_by(nombre="Alimentación").one().id)
+    general, carnes = (Categoria.query.filter_by(nombre=n).one() for n in ("Alimentación", "Carnes"))
+    # solo dos niveles: no se puede colgar algo de una subcategoría
+    assert "categoría general válida" in _crear(client, "Lomo", padre_id=carnes.id)
+    # una general con subcategorías no puede meterse en otra ni eliminarse
+    _crear(client, "Casa")
+    casa = Categoria.query.filter_by(nombre="Casa").one()
+    r = client.post("/configuracion/categorias/guardar", data={"id": general.id, "nombre": "Alimentación", "tipo": "gasto",
+                                                              "color": "#64748b", "padre_id": casa.id}, follow_redirects=True)
+    assert "ya tiene subcategorías" in r.get_data(as_text=True)
+    assert "tiene subcategorías" in client.post(f"/configuracion/categorias/{general.id}/eliminar", follow_redirects=True).get_data(as_text=True)
+    # el tipo debe coincidir
+    assert "mismo tipo" in client.post("/configuracion/categorias/guardar", data={"nombre": "Bono", "tipo": "ingreso", "color": "#64748b",
+                                                                                   "padre_id": general.id}, follow_redirects=True).get_data(as_text=True)
+
+
+def test_el_selector_de_gasto_muestra_la_ruta(client):
+    _crear(client, "Alimentación")
+    _crear(client, "Carnes", padre_id=Categoria.query.filter_by(nombre="Alimentación").one().id)
+    assert "Alimentación › Carnes" in client.get("/movimientos/nuevo").get_data(as_text=True)
