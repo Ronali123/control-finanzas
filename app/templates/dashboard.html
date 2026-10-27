@@ -19,12 +19,16 @@
     <h2>Disponible real del mes</h2>
     <p class="cifra">{{ r.disponible_real|clp }}</p>
     <p class="ayuda">Lo que aún puedes gastar este mes sin comprometer tus pagos ni tu ahorro.</p>
+    {% if e.ingresos_esperados %}<p class="ayuda">Con lo ya recibido (sin los {{ e.ingresos_esperados|clp }} esperados):
+      <strong class="{{ 'neg' if r.disponible_recibido < 0 }}">{{ r.disponible_recibido|clp }}</strong></p>{% endif %}
   </article>
   {% if mes == mes_activo %}
   <article class="hero {{ 'malo' if r.disponible_por_dia < 0 else 'bueno' }}">
     <h2>Disponible por día</h2>
     <p class="cifra">{{ r.disponible_por_dia|clp }}</p>
     <p class="ayuda">Durante {{ r.dias_restantes }} día{{ '' if r.dias_restantes == 1 else 's' }}, hasta el día anterior a tu próximo ingreso.</p>
+    {% if e.ingresos_esperados %}<p class="ayuda">Con lo ya recibido:
+      <strong class="{{ 'neg' if r.disponible_recibido_por_dia < 0 }}">{{ r.disponible_recibido_por_dia|clp }}</strong></p>{% endif %}
   </article>
   {% else %}
   <article class="hero">

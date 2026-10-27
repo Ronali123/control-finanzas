@@ -8,6 +8,7 @@ Disponible real del mes =
     - comprometido pendiente
     - ahorro planificado del mes
 Disponible por día = disponible real / días que faltan para el próximo ingreso.
+Además se informa el «disponible con lo ya recibido»: lo mismo sin contar los ingresos esperados.
 """
 from dataclasses import dataclass
 from datetime import date
@@ -30,6 +31,9 @@ class ResultadoDisponible:
     disponible_real: int
     dias_restantes: int
     disponible_por_dia: int
+    # versión prudente: sin contar los ingresos que aún no recibes
+    disponible_recibido: int = 0
+    disponible_recibido_por_dia: int = 0
 
 
 def dias_hasta_proximo_ingreso(hoy: date, proximo_ingreso: date) -> int:
@@ -49,10 +53,13 @@ def calcular_disponible(e: EntradaDisponible) -> ResultadoDisponible:
     disponible_real = (
         ingresos_total - e.gastado_hasta_hoy - e.comprometido_pendiente - e.ahorro_planificado
     )
+    disponible_recibido = disponible_real - e.ingresos_esperados
     dias = dias_hasta_proximo_ingreso(e.hoy, e.proximo_ingreso)
     return ResultadoDisponible(
         ingresos_total=ingresos_total,
         disponible_real=disponible_real,
         dias_restantes=dias,
         disponible_por_dia=dividir_hacia_cero(disponible_real, dias),
+        disponible_recibido=disponible_recibido,
+        disponible_recibido_por_dia=dividir_hacia_cero(disponible_recibido, dias),
     )

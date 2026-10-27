@@ -4,6 +4,7 @@ from datetime import date
 from app.db import db
 from app.models import Credito, GastoProgramado, Movimiento
 from app.services import ajustes, consultas, programados
+from app.services.disponible import EntradaDisponible, calcular_disponible
 from tests.conftest import HOY
 
 
@@ -157,3 +158,12 @@ def test_ingreso_variable_ultimo_dia_habil_desde_configuracion(client, base):
     assert ip.ultimo_dia_habil and ip.cuando == "último día hábil"
     assert ip.fecha_en(2026, 10) == date(2026, 10, 30)
     assert client.get("/").status_code == 200
+
+
+def test_disponible_con_lo_ya_recibido_no_cuenta_los_ingresos_esperados():
+    e = EntradaDisponible(ingresos_recibidos=1_000_000, ingresos_esperados=1_500_000, gastado_hasta_hoy=200_000,
+                          comprometido_pendiente=300_000, ahorro_planificado=0, hoy=date(2026, 10, 26),
+                          proximo_ingreso=date(2026, 10, 30))
+    r = calcular_disponible(e)
+    assert r.disponible_real == 2_000_000 and r.disponible_por_dia == 500_000
+    assert r.disponible_recibido == 500_000 and r.disponible_recibido_por_dia == 125_000
