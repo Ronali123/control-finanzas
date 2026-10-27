@@ -71,7 +71,7 @@ def test_el_pago_se_registra_como_pago_de_tarjeta_y_baja_lo_por_pagar(client, ba
 
 
 def test_la_configuracion_pide_solo_nombre_banco_y_dia_de_cierre(client, base):
-    html = client.get("/configuracion/tarjetas").get_data(as_text=True)
+    html = client.get("/configuracion/tarjetas?nueva=1").get_data(as_text=True)
     assert "Día de cierre" in html and "Cupo" not in html and "Rotativo" not in html and "CAE" not in html
     client.post("/configuracion/tarjetas/guardar", data={"nombre": "Visa", "banco": "BCI", "dia_cierre": "27"})
     t = TarjetaCredito.query.one()

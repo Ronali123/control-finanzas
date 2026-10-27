@@ -53,16 +53,20 @@ def lista():
     )
 
 
-@bp.route("/nuevo", methods=["POST"])
+@bp.route("/nuevo", methods=["GET", "POST"])
 def nuevo():
-    try:
-        db.session.add(GastoProgramado(**_leer(request.form)))
-        db.session.commit()
-        programados.generar_instancias(consultas.mes_activo(hoy()))
-        flash("Gasto creado. Ya aparece como pendiente este mes.", "ok")
-    except ErrorValidacion as error:
-        flash(str(error), "error")
-    return redirect(url_for("programados.lista"))
+    if request.method == "POST":
+        try:
+            db.session.add(GastoProgramado(**_leer(request.form)))
+            db.session.commit()
+            programados.generar_instancias(consultas.mes_activo(hoy()))
+            flash("Gasto creado. Ya aparece como pendiente este mes.", "ok")
+            return redirect(url_for("programados.lista"))
+        except ErrorValidacion as error:
+            flash(str(error), "error")
+    return render_template(
+        "programados/form.html", gasto=None, valores=request.form if request.method == "POST" else None,
+        categorias=Categoria.query.filter_by(tipo="gasto", activa=True).order_by(Categoria.nombre).all())
 
 
 @bp.route("/<int:id>/editar", methods=["GET", "POST"])

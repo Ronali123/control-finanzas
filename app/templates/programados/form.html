@@ -1,12 +1,12 @@
 {% extends 'base.html' %}
-{% block titulo %}Editar gasto programado{% endblock %}
+{% block titulo %}{{ 'Editar' if gasto else 'Agregar' }} gasto programado{% endblock %}
 
 {% block atributos_cuerpo %}data-edicion{% endblock %}
 
 {% block contenido %}
-{% set val = valores if valores else {'nombre': gasto.nombre, 'categoria_id': gasto.categoria_id, 'monto': gasto.monto, 'dia_vencimiento': gasto.dia_vencimiento, 'cuenta_id': gasto.cuenta_id, 'tipo': gasto.tipo} %}
-<div class="encabezado-pagina"><h1>Editar gasto programado</h1></div>
-<form method="post" class="panel formulario rejilla-form">
+{% set val = valores if valores else ({'tipo': 'fijo', 'cuenta_id': cuenta_principal.id if cuenta_principal else ''} if not gasto else {'nombre': gasto.nombre, 'categoria_id': gasto.categoria_id, 'monto': gasto.monto, 'dia_vencimiento': gasto.dia_vencimiento, 'cuenta_id': gasto.cuenta_id, 'tipo': gasto.tipo}) %}
+<div class="encabezado-pagina"><h1>{{ 'Editar' if gasto else 'Agregar' }} gasto programado</h1></div>
+<form method="post" {% if not gasto %}action="{{ url_for('programados.nuevo') }}" {% endif %}class="panel formulario rejilla-form">
   <label class="campo"><span class="etiqueta">Nombre *</span><input type="text" name="nombre" maxlength="80" value="{{ val.get('nombre', '') }}" required></label>
   <label class="campo"><span class="etiqueta">Tipo *</span>
     <select name="tipo">
@@ -25,7 +25,7 @@
     el monto es solo el estimado inicial: cuando hay meses pagados se usa su promedio.</p>
   <div class="acciones-form">
     <a class="btn secundario" href="{{ url_for('programados.lista') }}">Cancelar</a>
-    <button class="btn primario">Guardar</button>
+    <button class="btn primario">{{ 'Guardar' if gasto else 'Agregar' }}</button>
   </div>
 </form>
 {% endblock %}

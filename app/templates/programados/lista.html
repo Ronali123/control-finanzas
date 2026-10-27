@@ -5,6 +5,7 @@
 {% block contenido %}
 <div class="encabezado-pagina con-acciones">
   <h1>Gastos programados</h1>
+  <a class="btn primario" href="{{ url_for('programados.nuevo') }}" data-modal>+ Agregar gasto</a>
   <form method="get" class="en-linea">
     <a class="btn secundario chico" href="{{ url_for('programados.lista', mes=mes_ant) }}" aria-label="Mes anterior">◀</a>
     <a class="btn secundario chico" href="{{ url_for('programados.lista', mes=mes_sig) }}" aria-label="Mes siguiente">▶</a>
@@ -97,20 +98,6 @@
   </div>
   {% endif %}
 
-  <h3>Agregar gasto programado</h3>
-  <form method="post" action="{{ url_for('programados.nuevo') }}" class="formulario rejilla-form">
-    <label class="campo"><span class="etiqueta">Nombre *</span><input type="text" name="nombre" maxlength="80" required placeholder="Ej: Internet"></label>
-    <label class="campo"><span class="etiqueta">Tipo *</span>
-      <select name="tipo"><option value="fijo">Fijo (mismo monto cada mes)</option><option value="variable_recurrente">Variable recurrente (luz, agua, gas)</option></select></label>
-    <label class="campo"><span class="etiqueta">Categoría *</span>
-      <select name="categoria_id" required>{% for c in categorias %}<option value="{{ c.id }}">{{ c.etiqueta }}</option>{% endfor %}</select></label>
-    <label class="campo"><span class="etiqueta">Monto mensual (o estimado inicial) *</span><input type="text" inputmode="numeric" data-miles name="monto" placeholder="$0" required></label>
-    <label class="campo"><span class="etiqueta">Día de vencimiento *</span><input type="number" name="dia_vencimiento" min="1" max="31" required></label>
-    <label class="campo"><span class="etiqueta">Se paga desde</span>
-      <select name="cuenta_id"><option value="">— elegir al pagar —</option>
-        {% for c in cuentas_activas %}<option value="{{ c.id }}" {{ 'selected' if cuenta_principal and c.id == cuenta_principal.id }}>{{ c.nombre }}</option>{% endfor %}</select></label>
-    <div class="acciones-form"><button class="btn primario">Agregar</button></div>
-  </form>
 </section>
 {# Modal de confirmación de pago: se abre desde el botón ✓ de cada fila y se llena con los datos de esa fila #}
 <dialog id="dialogo-pago" aria-labelledby="titulo-pago">

@@ -2,7 +2,7 @@
 {% from '_macros.html' import campo, boton_icono_post, enlace_icono %}
 {% block titulo %}Configuración · {{ s.titulo }}{% endblock %}
 
-{% block atributos_cuerpo %}{{ 'data-edicion' if editando or request.method == 'POST' or request.args.get('padre') }}{% endblock %}
+{% block atributos_cuerpo %}{{ 'data-edicion' if mostrar_formulario and not s.solo_formulario }}{% endblock %}
 
 {% block contenido %}
 <div class="encabezado-pagina no-modal"><h1>Configuración</h1></div>
@@ -15,7 +15,10 @@
 </nav>
 
 <section class="panel">
-  <h2 class="no-modal">{{ s.titulo }}</h2>
+  <div class="encabezado-panel no-modal">
+    <h2>{{ s.titulo }}</h2>
+    {% if not s.solo_formulario %}<a class="btn primario" href="{{ url_for('configuracion.seccion', clave=s.clave, nueva=1) }}" data-modal>+ Agregar</a>{% endif %}
+  </div>
   {% if s.ayuda %}<p class="ayuda no-modal">{{ s.ayuda }}</p>{% endif %}
 
   {% if not s.solo_formulario %}
@@ -47,9 +50,10 @@
     {% else %}
       <p class="vacio no-modal">Aún no hay registros. Agrega el primero abajo.</p>
     {% endif %}
-    <h3 id="formulario">{{ 'Editar' if editando else ('Agregar' ~ (' categoría o subcategoría' if s.clave == 'categorias' else '')) }}</h3>
   {% endif %}
 
+  {% if mostrar_formulario %}
+  {% if not s.solo_formulario %}<h3 id="formulario">{{ 'Editar' if editando else ('Agregar' ~ (' categoría o subcategoría' if s.clave == 'categorias' else '')) }}</h3>{% endif %}
   <form method="post" action="{{ url_for('configuracion.guardar', clave=s.clave) }}" class="formulario rejilla-form">
     {% if editando %}<input type="hidden" name="id" value="{{ editando.id if editando.id is defined else editando.clave }}">{% endif %}
     {% for c in campos %}{{ campo(c, valores) }}{% endfor %}
@@ -58,5 +62,6 @@
       <button class="btn primario">{{ 'Guardar cambios' if (editando or s.solo_formulario) else 'Agregar' }}</button>
     </div>
   </form>
+  {% endif %}
 </section>
 {% endblock %}

@@ -265,3 +265,6 @@ details.agregar { margin: .6rem 0; }
 .en-modal body { background: transparent; }
 .en-modal .contenedor { padding: .8rem 1rem 1rem; max-width: none; }
 .en-modal .panel { border: 0; box-shadow: none; padding: 0; margin: 0; background: transparent; }
+
+.encabezado-panel { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem; margin-bottom: .4rem; }
+.encabezado-panel h2 { margin: 0; }

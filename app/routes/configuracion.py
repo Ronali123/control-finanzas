@@ -545,7 +545,10 @@ def _obtener(clave):
 def _render(seccion, valores, editando=None):
     return render_template(
         "configuracion/seccion.html", secciones=SECCIONES.values(), s=seccion, filas=seccion.filas(),
-        campos=seccion.campos(editando), valores=valores, editando=editando)
+        campos=seccion.campos(editando), valores=valores, editando=editando,
+        # las secciones con lista muestran el formulario solo al editar o agregar (se abre en una ventana)
+        mostrar_formulario=(seccion.solo_formulario or editando is not None or request.method == "POST"
+                            or bool(request.args.get("nueva") or request.args.get("padre"))))
 
 
 @bp.route("/")
