@@ -28,6 +28,7 @@
             {% if celda is string %}<td>{{ celda }}</td>{% else %}<td class="{{ celda[1] }}">{{ celda[0] }}</td>{% endif %}
           {% endfor %}
           <td class="acciones-fila">
+            {% if f.sub_de %}<a class="btn chico secundario" href="{{ url_for('configuracion.seccion', clave=s.clave, padre=f.sub_de) }}#formulario">+ Subcategoría</a>{% endif %}
             {{ enlace_icono(url_for('configuracion.seccion', clave=s.clave, editar=f.id), 'editar', 'Editar') }}
             {% if f.activo %}
               {{ boton_icono_post(url_for('configuracion.eliminar', clave=s.clave, id=f.id), 'eliminar', 'Eliminar', 'peligro',
@@ -44,7 +45,7 @@
     {% else %}
       <p class="vacio">Aún no hay registros. Agrega el primero abajo.</p>
     {% endif %}
-    <h3>{{ 'Editar' if editando else 'Agregar' }}</h3>
+    <h3 id="formulario">{{ 'Editar' if editando else ('Agregar' ~ (' categoría o subcategoría' if s.clave == 'categorias' else '')) }}</h3>
   {% endif %}
 
   <form method="post" action="{{ url_for('configuracion.guardar', clave=s.clave) }}" class="formulario rejilla-form">

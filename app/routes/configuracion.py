@@ -83,8 +83,8 @@ class Seccion:
         raise ErrorValidacion("Esta sección no permite reactivar.")
 
 
-def _fila(obj_id, celdas, activo=True, reactivable=True):
-    return {"id": obj_id, "celdas": celdas, "activo": activo, "reactivable": reactivable}
+def _fila(obj_id, celdas, activo=True, reactivable=True, sub_de=None):
+    return {"id": obj_id, "celdas": celdas, "activo": activo, "reactivable": reactivable, "sub_de": sub_de}
 
 
 # --- cuentas ------------------------------------------------------------------------------------
@@ -173,28 +173,33 @@ class Cuentas(Seccion):
 
 class Categorias(Seccion):
     clave, titulo = "categorias", "Categorías"
-    ayuda = ("Sirven para ver en qué gastas. Para agrupar, crea una categoría general (por ejemplo Alimentación) y, en cada "
-             "categoría que quieras meter dentro, elige su «Categoría general». «Presupuesto sugerido» se usa en Presupuesto.")
-    columnas = ["Categoría", "Tipo", "Categoría general", "Presupuesto sugerido", "Estado"]
+    ayuda = ("Hay dos niveles. La categoría principal agrupa (por ejemplo Alimentación) y sus subcategorías son el detalle "
+             "(Carnes, Huevos, Verduras…). Al registrar un gasto eliges la categoría y, si tiene, su subcategoría. "
+             "Para crear una subcategoría usa «+ Subcategoría» en la fila de su categoría, o abajo elige «Es subcategoría de».")
+    columnas = ["Categoría", "Nivel", "Tipo", "Presupuesto sugerido", "Estado"]
     modelo = Categoria
 
     def filas(self):
         cats = sorted(Categoria.query.all(), key=lambda c: (not c.activa, c.tipo, (c.padre or c).nombre, c.padre is not None, c.nombre))
-        return [_fila(c.id, [("   ↳ " if c.padre else "") + f"{c.icono} {c.nombre}", c.tipo.capitalize(),
-                             c.padre.nombre if c.padre else ("(general)" if c.subcategorias else "—"),
+        return [_fila(c.id, [("↳ " if c.padre else "") + f"{c.icono} {c.nombre}",
+                             f"Subcategoría de {c.padre.nombre}" if c.padre else
+                             (f"Categoría principal · {len(c.subcategorias)} subcategoría{'' if len(c.subcategorias) == 1 else 's'}"
+                              if c.subcategorias else "Categoría principal"),
+                             c.tipo.capitalize(),
                              clp(c.presupuesto_sugerido) if c.presupuesto_sugerido else "—",
-                             "Activa" if c.activa else "Archivada"], c.activa) for c in cats]
+                             "Activa" if c.activa else "Archivada"], c.activa,
+                      sub_de=c.id if (c.padre_id is None and c.activa) else None) for c in cats]
 
     def campos(self, obj=None):
         return [
             campo("nombre", "Nombre", requerido=True),
             campo("tipo", "Tipo", "select", [(t, t.capitalize()) for t in TIPOS_CATEGORIA], True),
-            campo("padre_id", "Categoría general", "select",
-                  [("", "— Ninguna (va sola o es general) —")] + [
+            campo("padre_id", "Es subcategoría de", "select",
+                  [("", "— Ninguna: es una categoría principal —")] + [
                       (str(c.id), f"{c.icono} {c.nombre}") for c in
                       Categoria.query.filter(Categoria.padre_id.is_(None), Categoria.activa.is_(True),
                                              Categoria.id != (obj.id if obj else 0)).order_by(Categoria.nombre)],
-                  ayuda="Para que esta categoría quede dentro de otra más general (debe ser del mismo tipo)."),
+                  ayuda="Elige una categoría para que esta sea su subcategoría (del mismo tipo). Vacío = categoría principal."),
             campo("icono", "Ícono (emoji)"),
             campo("color", "Color", "color"),
             campo("presupuesto_sugerido", "Presupuesto sugerido mensual", "monto"),
@@ -216,9 +221,9 @@ class Categorias(Seccion):
         if (form.get("padre_id") or "").strip():
             padre = db.session.get(Categoria, int(form["padre_id"])) if str(form["padre_id"]).isdigit() else None
             if padre is None or padre.padre_id is not None or (obj is not None and padre.id == obj.id):
-                raise ErrorValidacion("Categoría general: elige una categoría general válida.")
+                raise ErrorValidacion("Es subcategoría de: elige una categoría principal válida.")
             if padre.tipo != tipo:
-                raise ErrorValidacion("Categoría general: debe ser del mismo tipo (ingreso o gasto).")
+                raise ErrorValidacion("Es subcategoría de: debe ser del mismo tipo (ingreso o gasto).")
             if obj is not None and obj.subcategorias:
                 raise ErrorValidacion("Esta categoría ya tiene subcategorías: no puede quedar dentro de otra.")
         elif obj is not None and obj.subcategorias and tipo != obj.tipo:
@@ -235,7 +240,7 @@ class Categorias(Seccion):
 
     def borrar(self, obj):
         if any(s.activa for s in obj.subcategorias):
-            raise ErrorValidacion("Esta categoría general tiene subcategorías: sácalas de ella (o elimínalas) primero.")
+            raise ErrorValidacion("Esta categoría tiene subcategorías: sácalas de ella (o elimínalas) primero.")
         en_uso = (Movimiento.query.filter_by(categoria_id=obj.id).first()
                   or GastoProgramado.query.filter_by(categoria_id=obj.id).first()
                   or IngresoProgramado.query.filter_by(categoria_id=obj.id).first())
@@ -552,7 +557,12 @@ def indice():
 def seccion(clave):
     s = _obtener(clave)
     editando = db.session.get(s.modelo, request.args.get("editar", type=int)) if (s.modelo and request.args.get("editar")) else None
-    return _render(s, s.valores(editando), editando)
+    valores = s.valores(editando)
+    if clave == "categorias" and editando is None and request.args.get("padre"):  # «+ Subcategoría» desde la fila
+        padre = db.session.get(Categoria, request.args.get("padre", type=int))
+        if padre is not None:
+            valores = {**valores, "padre_id": padre.id, "tipo": padre.tipo}
+    return _render(s, valores, editando)
 
 
 @bp.route("/<clave>/guardar", methods=["POST"])

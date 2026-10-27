@@ -94,8 +94,8 @@ por una copia.
 
 ## Categorías generales y subcategorías
 
-En Configuración → Categorías puedes crear una categoría general (por ejemplo «Alimentación») y, en cada categoría que ya tengas
-(Carnes, Huevos…), elegir su «Categoría general». Son dos niveles; los movimientos, presupuestos y gastos programados siguen apuntando
+En Configuración → Categorías hay dos niveles: la categoría principal (por ejemplo «Alimentación») y sus subcategorías (Carnes,
+Huevos…). Crea una subcategoría con «+ Subcategoría» en la fila de su categoría, o edita una que ya tengas y elige «Es subcategoría de». Son dos niveles; los movimientos, presupuestos y gastos programados siguen apuntando
 a la categoría de siempre, así que agrupar no cambia ningún dato. Al registrar un movimiento eliges primero la categoría principal y luego su subcategoría (si tiene).
 Una general con subcategorías no se puede eliminar ni meter dentro de otra. Los totales por general llegarán con los reportes (Fase 4).
 

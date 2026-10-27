@@ -17,7 +17,7 @@ def test_se_crea_una_general_y_se_agrupan_subcategorias(client):
     assert carnes.padre_id == general.id and {s.nombre for s in general.subcategorias} == {"Carnes", "Huevos"}
     assert carnes.etiqueta.endswith("Alimentación › Carnes")
     html = client.get("/configuracion/categorias").get_data(as_text=True)
-    assert "↳" in html and "(general)" in html
+    assert "↳" in html and "Categoría principal · 2 subcategorías" in html
 
 
 def test_una_categoria_existente_pasa_a_ser_subcategoria_sin_perder_sus_datos(client, base):
@@ -34,7 +34,7 @@ def test_reglas_de_agrupacion(client):
     _crear(client, "Carnes", padre_id=Categoria.query.filter_by(nombre="Alimentación").one().id)
     general, carnes = (Categoria.query.filter_by(nombre=n).one() for n in ("Alimentación", "Carnes"))
     # solo dos niveles: no se puede colgar algo de una subcategoría
-    assert "categoría general válida" in _crear(client, "Lomo", padre_id=carnes.id)
+    assert "categoría principal válida" in _crear(client, "Lomo", padre_id=carnes.id)
     # una general con subcategorías no puede meterse en otra ni eliminarse
     _crear(client, "Casa")
     casa = Categoria.query.filter_by(nombre="Casa").one()
@@ -67,3 +67,10 @@ def test_el_formulario_separa_categoria_y_subcategoria_y_ya_no_pide_notas_ni_eti
     r = client.post("/movimientos/nuevo", data={"tipo": "gasto", "fecha": "2026-10-10", "monto": "9.990", "categoria_id": carnes.id,
                                                 "cuenta_id": "", "medio": "cuenta"})
     assert r.status_code in (200, 302)
+
+
+def test_mas_subcategoria_abre_el_formulario_con_la_categoria_elegida(client):
+    _crear(client, "Alimentación")
+    general = Categoria.query.filter_by(nombre="Alimentación").one()
+    html = client.get(f"/configuracion/categorias?padre={general.id}").get_data(as_text=True)
+    assert "+ Subcategoría" in html and f'<option value="{general.id}" selected' in html and "Es subcategoría de" in html
