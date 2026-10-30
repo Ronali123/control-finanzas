@@ -21,6 +21,7 @@ def index():
         programados.generar_instancias(mes)  # los gastos fijos del mes aparecen como pendientes
 
     resumen = consultas.resumen_mes(fecha_hoy, mes)
+    principales = presupuesto.por_categoria_principal(mes, fecha_hoy)
     cuentas = Cuenta.query.filter_by(activa=True).all()
     por_categoria = consultas.gastos_del_mes(mes, fecha_hoy)
     resumenes_tarjetas = [tarjetas.resumen_tarjeta(t, fecha_hoy)
@@ -44,6 +45,9 @@ def index():
         creditos=Credito.query.filter_by(activo=True).count(),
         vencimientos=consultas.proximos_vencimientos(fecha_hoy, resumenes_tarjetas=resumenes_tarjetas, mes_activo=activo),
         ultimos=consultas.ultimos_movimientos(),
-        por_categoria=por_categoria, principales=presupuesto.por_categoria_principal(mes, fecha_hoy),
+        por_categoria=por_categoria, principales=principales, principales_json=[
+            {"nombre": p.categoria.nombre, "icono": p.categoria.icono, "gastado": p.gastado, "presupuesto": p.presupuesto,
+             "subs": [{"nombre": s.categoria.nombre, "gastado": s.gastado} for s in p.subcategorias if s.gastado]}
+            for p in principales],
         total_gastado_categorias=sum(c["total"] for c in por_categoria),
     )

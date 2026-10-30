@@ -40,23 +40,23 @@
 <section class="panel" aria-label="Gasto por categoría principal">
   <h2>Gasto de {{ mes|mes_nombre }} por categoría principal</h2>
   {% if principales %}
-  <div class="indicadores-categoria">
-    {% for p in principales %}
-    <article class="indicador-cat {{ p.color }}">
-      <header><span>{{ p.categoria.icono }} {{ p.categoria.nombre }}</span><strong>{{ p.gastado|clp }}</strong></header>
-      {% if p.presupuesto %}
-        <div class="barra-pres {{ p.color }}" role="img" aria-label="{{ p.pct }}% del presupuesto"><i style="width: {{ [p.pct, 100]|min }}%"></i></div>
-        <small class="sub">{{ p.pct }}% de {{ p.presupuesto|clp }} ·
-          {% if p.presupuesto - p.gastado >= 0 %}quedan {{ (p.presupuesto - p.gastado)|clp }}{% else %}<span class="neg">te pasaste {{ (p.gastado - p.presupuesto)|clp }}</span>{% endif %}</small>
-      {% else %}
-        <small class="sub">Sin presupuesto definido</small>
-      {% endif %}
-      {% if p.subcategorias %}
-        <ul class="sub-cat">{% for s in p.subcategorias %}<li>{{ s.categoria.nombre }} <span class="derecha">{{ s.gastado|clp }}</span></li>{% endfor %}</ul>
-      {% endif %}
-    </article>
-    {% endfor %}
+  <div class="grafico-principales" style="height: {{ 70 + principales|length * 34 }}px">
+    <canvas id="grafico-principales" role="img" aria-label="Gasto del mes por categoría principal"></canvas>
   </div>
+  <script id="datos-principales" type="application/json">{{ principales_json|tojson }}</script>
+  <details class="ver-tabla">
+    <summary>Ver como tabla</summary>
+    <div class="tabla-scroll"><table class="tabla">
+      <thead><tr><th>Categoría</th><th class="num">Gastado</th><th class="num">Presupuesto</th><th class="num">%</th></tr></thead>
+      <tbody>
+      {% for p in principales %}
+        <tr><td>{{ p.categoria.icono }} {{ p.categoria.nombre }}</td><td class="num">{{ p.gastado|clp }}</td>
+          <td class="num">{{ p.presupuesto|clp if p.presupuesto else '—' }}</td><td class="num">{{ (p.pct ~ '%') if p.presupuesto else '—' }}</td></tr>
+        {% for s in p.subcategorias %}<tr class="sub"><td>&nbsp;&nbsp;↳ {{ s.categoria.nombre }}</td><td class="num">{{ s.gastado|clp }}</td><td class="num">{{ s.presupuesto|clp if s.presupuesto else '—' }}</td><td></td></tr>{% endfor %}
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </details>
   <p class="ayuda"><a href="{{ url_for('presupuesto.index', mes=mes) }}">Definir o ver el presupuesto</a></p>
   {% else %}
     <p class="vacio">Aún no hay gastos ni presupuesto en este mes.</p>
@@ -276,8 +276,9 @@
 {% endblock %}
 
 {% block scripts %}
-{% if por_categoria %}
+{% if por_categoria or principales %}
 <script src="{{ url_for('static', filename='js/chart.umd.js') }}"></script>
-<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% if por_categoria %}<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>{% endif %}
+{% if principales %}<script src="{{ url_for('static', filename='js/categorias_principales.js') }}"></script>{% endif %}
 {% endif %}
 {% endblock %}
