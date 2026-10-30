@@ -23,19 +23,43 @@
       <strong class="{{ 'neg' if r.disponible_recibido < 0 }}">{{ r.disponible_recibido|clp }}</strong></p>{% endif %}
   </article>
   {% if mes == mes_activo %}
-  <article class="hero {{ 'malo' if r.disponible_por_dia < 0 else 'bueno' }}">
-    <h2>Disponible por día</h2>
-    <p class="cifra">{{ r.disponible_por_dia|clp }}</p>
-    <p class="ayuda">Durante {{ r.dias_restantes }} día{{ '' if r.dias_restantes == 1 else 's' }}, hasta el día anterior a tu próximo ingreso.</p>
-    {% if e.ingresos_esperados %}<p class="ayuda">Con lo ya recibido:
-      <strong class="{{ 'neg' if r.disponible_recibido_por_dia < 0 }}">{{ r.disponible_recibido_por_dia|clp }}</strong></p>{% endif %}
+  <article class="hero {{ 'malo' if saldo_principal < 0 else 'bueno' }}">
+    <h2>Saldo en banco{% if principal %} · {{ principal.nombre }}{% endif %}</h2>
+    <p class="cifra">{{ saldo_principal|clp }}</p>
+    <p class="ayuda">Lo que la app calcula hoy en tu cuenta principal, para compararlo con el saldo de tu banco.</p>
   </article>
   {% else %}
   <article class="hero">
-    <h2>Disponible por día</h2>
+    <h2>Saldo en banco</h2>
     <p class="cifra">—</p>
-    <p class="ayuda">Solo se calcula para el mes en curso ({{ mes_activo|mes_nombre }}).</p>
+    <p class="ayuda">El saldo real solo se muestra para el mes en curso ({{ mes_activo|mes_nombre }}).</p>
   </article>
+  {% endif %}
+</section>
+
+<section class="panel" aria-label="Gasto por categoría principal">
+  <h2>Gasto de {{ mes|mes_nombre }} por categoría principal</h2>
+  {% if principales %}
+  <div class="indicadores-categoria">
+    {% for p in principales %}
+    <article class="indicador-cat {{ p.color }}">
+      <header><span>{{ p.categoria.icono }} {{ p.categoria.nombre }}</span><strong>{{ p.gastado|clp }}</strong></header>
+      {% if p.presupuesto %}
+        <div class="barra-pres {{ p.color }}" role="img" aria-label="{{ p.pct }}% del presupuesto"><i style="width: {{ [p.pct, 100]|min }}%"></i></div>
+        <small class="sub">{{ p.pct }}% de {{ p.presupuesto|clp }} ·
+          {% if p.presupuesto - p.gastado >= 0 %}quedan {{ (p.presupuesto - p.gastado)|clp }}{% else %}<span class="neg">te pasaste {{ (p.gastado - p.presupuesto)|clp }}</span>{% endif %}</small>
+      {% else %}
+        <small class="sub">Sin presupuesto definido</small>
+      {% endif %}
+      {% if p.subcategorias %}
+        <ul class="sub-cat">{% for s in p.subcategorias %}<li>{{ s.categoria.nombre }} <span class="derecha">{{ s.gastado|clp }}</span></li>{% endfor %}</ul>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  <p class="ayuda"><a href="{{ url_for('presupuesto.index', mes=mes) }}">Definir o ver el presupuesto</a></p>
+  {% else %}
+    <p class="vacio">Aún no hay gastos ni presupuesto en este mes.</p>
   {% endif %}
 </section>
 

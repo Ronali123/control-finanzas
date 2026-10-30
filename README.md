@@ -37,7 +37,7 @@ python -m venv .venv                      # una sola vez
 
 | Pantalla | Para qué sirve |
 |---|---|
-| **Dashboard** | Disponible real y por día, cómo se calcula, ingresos esperados, **pagar la tarjeta antes del cierre**, torta por categoría, próximos vencimientos (incluye pagos de tarjeta), cuentas, deudas y últimos movimientos. |
+| **Dashboard** | Disponible real del mes y **saldo en banco** (para compararlo con tu banco), gasto del mes **por categoría principal** (con presupuesto y subcategorías), cómo se calcula, ingresos esperados, **pagar la tarjeta antes del cierre**, torta por categoría, próximos vencimientos (incluye pagos de tarjeta), cuentas, deudas y últimos movimientos. |
 | **Movimientos** | Lista filtrable; crear, editar y borrar gastos, ingresos y transferencias. En un gasto eliges **Pagar con: Cuenta o Tarjeta** (contado o en cuotas). |
 | **Gastos programados** | Pendientes y pagados del mes (el ícono ✓ abre un modal para confirmar el pago: monto real, fecha y cuenta; «Deshacer» lo revierte) y la lista de gastos fijos. |
 | **Tarjetas** | Una pestaña por tarjeta: próximo cierre, cupo editable, detalle de lo comprado al contado desde el último cierre y botón «Pagar». |
@@ -67,7 +67,8 @@ mes de la fecha, pero puedes cambiarlo: el sueldo del 25/10 que paga noviembre s
 - Un gasto programado pertenece al mes de su instancia: pagarlo en octubre no lo cambia de mes.
 - Movimientos, Presupuesto y Dashboard muestran **todo lo que pertenece al mes elegido**, aunque ocurriera en otro mes del calendario.
 - El Dashboard abre en el **mes activo**: el de hoy, o uno posterior si ya recibiste un ingreso que lo paga. Con ◀ ▶ navegas entre meses.
-  El «disponible por día» solo se calcula para el mes activo.
+  El dashboard ya no muestra el «disponible por día» (el cálculo sigue en `services/disponible.py`); en su lugar muestra el saldo en banco de la
+  cuenta principal, solo para el mes activo, y una tarjeta por categoría principal con lo gastado en el mes seleccionado.
 - Los gastos programados se generan para el mes en curso, el mes activo y el siguiente.
 
 ## Ahorro del mes (caja fuerte)

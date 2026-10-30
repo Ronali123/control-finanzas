@@ -278,3 +278,13 @@ details.agregar { margin: .6rem 0; }
 .emoji-panel .emojis { display: flex; flex-wrap: wrap; gap: .15rem; }
 .emoji-panel button { font-size: 1.4rem; line-height: 1; padding: .3rem; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
 .emoji-panel button:hover, .emoji-panel button:focus-visible { background: var(--borde); }
+
+/* Indicadores por categoría principal (Dashboard) */
+.indicadores-categoria { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .8rem; }
+.indicador-cat { background: var(--superficie-2); border: 1px solid var(--borde); border-left-width: 5px; border-radius: var(--radio); padding: .7rem .9rem; display: flex; flex-direction: column; gap: .35rem; }
+.indicador-cat.verde { border-left-color: var(--positivo); }
+.indicador-cat.amarillo { border-left-color: var(--atencion); }
+.indicador-cat.rojo { border-left-color: var(--negativo); }
+.indicador-cat header { display: flex; justify-content: space-between; gap: .5rem; }
+.indicador-cat .sub-cat { list-style: none; margin: .2rem 0 0; padding: 0; font-size: .85rem; display: flex; flex-direction: column; gap: .1rem; }
+.indicador-cat .sub-cat li { display: flex; justify-content: space-between; gap: .5rem; }

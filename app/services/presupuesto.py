@@ -62,6 +62,39 @@ def filas_del_mes(mes: str, hoy: date) -> list[FilaPresupuesto]:
     return sorted(filas, key=lambda f: (f.presupuesto == 0, f.categoria.nombre))
 
 
+@dataclass(frozen=True)
+class FilaPrincipal:
+    """Una categoría principal con lo de todas sus subcategorías sumado."""
+    categoria: Categoria
+    presupuesto: int
+    gastado: int
+    subcategorias: list[FilaPresupuesto]   # solo las que tienen gasto o presupuesto en el mes
+
+    @property
+    def pct(self) -> int:
+        return porcentaje(self.gastado, self.presupuesto)
+
+    @property
+    def color(self) -> str:
+        return color_barra(self.pct) if self.presupuesto else "neutro"
+
+
+def por_categoria_principal(mes: str, hoy: date) -> list[FilaPrincipal]:
+    """Gasto y presupuesto del mes por categoría principal (la categoría sin padre, o el padre de la subcategoría).
+    Solo las que tienen gasto o presupuesto; de mayor a menor gasto."""
+    grupos: dict[int, list[FilaPresupuesto]] = {}
+    for fila in filas_del_mes(mes, hoy):
+        if fila.gastado or fila.presupuesto:
+            principal = fila.categoria.padre or fila.categoria
+            grupos.setdefault(principal.id, []).append(fila)
+    resultado = []
+    for filas in grupos.values():
+        principal = filas[0].categoria.padre or filas[0].categoria
+        subs = sorted((f for f in filas if f.categoria.id != principal.id), key=lambda f: -f.gastado)
+        resultado.append(FilaPrincipal(principal, sum(f.presupuesto for f in filas), sum(f.gastado for f in filas), subs))
+    return sorted(resultado, key=lambda f: (-f.gastado, f.categoria.nombre))
+
+
 def fijar(mes: str, categoria_id: int, monto: int) -> None:
     """Define el presupuesto de una categoría; 0 lo quita."""
     fila = PresupuestoMensual.query.filter_by(mes=mes, categoria_id=categoria_id).first()

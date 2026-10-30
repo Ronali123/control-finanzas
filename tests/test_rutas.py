@@ -24,7 +24,7 @@ def test_las_paginas_responden_con_datos(client, base, ruta):
 
 def test_el_dashboard_muestra_disponible_y_por_dia(client, base):
     html = client.get("/").get_data(as_text=True)
-    assert "Disponible real del mes" in html and "Disponible por día" in html
+    assert "Disponible real del mes" in html and "Saldo en banco" in html and "Disponible por día" not in html
     assert "$1.800.000" in html  # el sueldo esperado
 
 

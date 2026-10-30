@@ -44,6 +44,6 @@ def index():
         creditos=Credito.query.filter_by(activo=True).count(),
         vencimientos=consultas.proximos_vencimientos(fecha_hoy, resumenes_tarjetas=resumenes_tarjetas, mes_activo=activo),
         ultimos=consultas.ultimos_movimientos(),
-        por_categoria=por_categoria,
+        por_categoria=por_categoria, principales=presupuesto.por_categoria_principal(mes, fecha_hoy),
         total_gastado_categorias=sum(c["total"] for c in por_categoria),
     )
