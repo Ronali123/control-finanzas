@@ -23,12 +23,12 @@ def test_la_pantalla_responde_con_y_sin_cuentas(client, base):
     assert "Ahorro" in html and "Total ahorrado" in html
 
 
-def test_enviar_desde_la_principal_sube_el_ahorro_y_no_cambia_el_disponible(client, base):
+def test_enviar_desde_la_principal_sube_el_ahorro_y_baja_el_disponible(client, base):
     antes = disponible()
     post(client, base["ahorro"], "enviar")
     s = saldos_de_cuentas()
     assert s[base["ahorro"].id] == 1_100_000 and s[base["principal"].id] == 400_000
-    assert Movimiento.query.one().tipo == "transferencia" and disponible() == antes
+    assert Movimiento.query.one().tipo == "transferencia" and disponible() == antes - 100_000
 
 
 def test_recibir_dinero_directo_sube_el_saldo_pero_no_es_ingreso(client, base):

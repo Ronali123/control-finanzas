@@ -89,13 +89,15 @@ def test_deshacer_el_pago_vuelve_a_dejarlo_pendiente(base):
     assert consultas.resumen_mes(HOY)["resultado"].disponible_real == sin_pagar.disponible_real
 
 
-def test_transferencia_no_es_gasto_ni_ingreso(base):
+def test_transferencia_a_otra_cuenta_no_es_gasto_ni_ingreso_pero_se_descuenta_del_disponible(base):
     antes = resumen()
     db.session.add(Movimiento(fecha=date(2026, 10, 3), monto=300_000, descripcion="a ahorro", tipo="transferencia",
                               cuenta_id=base["principal"].id, cuenta_destino_id=base["ahorro"].id))
     db.session.commit()
     despues = resumen()
-    assert despues.disponible_real == antes.disponible_real
+    assert despues.ingresos_total == antes.ingresos_total                    # no es ingreso
+    assert consultas.resumen_mes(HOY)["entrada"].gastado_hasta_hoy == 0       # ni gasto
+    assert despues.disponible_real == antes.disponible_real - 300_000        # pero ese dinero ya salió de la cuenta principal
 
 
 def test_solo_cuentan_los_gastos_del_mes_en_curso(base):

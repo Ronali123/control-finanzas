@@ -5,7 +5,7 @@ from sqlalchemy import func
 
 from ..db import db
 from ..models import (
-    Categoria, Credito, GastoProgramado, IngresoProgramado, InstanciaGastoProgramado, Movimiento,
+    AhorroGuardado, Categoria, Credito, Cuenta, GastoProgramado, IngresoProgramado, InstanciaGastoProgramado, Movimiento,
 )
 from . import ahorro, ajustes, fechas, tarjetas
 from .disponible import EntradaDisponible, calcular_disponible
@@ -23,6 +23,20 @@ def mes_activo(hoy: date) -> str:
     ultimo = db.session.query(func.max(Movimiento.mes)).filter(
         Movimiento.tipo == "ingreso", Movimiento.fecha <= hoy).scalar()
     return max(fechas.mes_clave(hoy), ultimo or "")
+
+
+def enviado_a_otras_cuentas(mes: str, hoy: date) -> int:
+    """Neto de las transferencias del mes entre la cuenta principal y otras cuentas (ahorro, efectivo...): lo que sale menos lo que vuelve.
+    No incluye la transferencia del ahorro del mes, que el disponible ya descuenta como «ahorro planificado»."""
+    principales = [c.id for c in Cuenta.query.filter_by(tipo="principal", activa=True).all()]
+    if not principales:
+        return 0
+    guardados = [g.movimiento_id for g in AhorroGuardado.query.filter(AhorroGuardado.movimiento_id.isnot(None)).all()]
+    base = db.session.query(func.sum(Movimiento.monto)).filter(
+        Movimiento.tipo == "transferencia", Movimiento.mes == mes, Movimiento.fecha <= hoy, Movimiento.id.notin_(guardados))
+    salen = _suma(base.filter(Movimiento.cuenta_id.in_(principales), Movimiento.cuenta_destino_id.notin_(principales)))
+    vuelven = _suma(base.filter(Movimiento.cuenta_destino_id.in_(principales), Movimiento.cuenta_id.notin_(principales)))
+    return salen - vuelven
 
 
 def ingresos_extra(mes: str, hoy: date) -> list[Movimiento]:
@@ -62,6 +76,7 @@ def resumen_mes(hoy: date, mes: str | None = None) -> dict:
         ingresos_recibidos=recibidos, ingresos_esperados=esperados, gastado_hasta_hoy=gastado,
         comprometido_pendiente=comprometido, ahorro_planificado=ahorro.planificado_del_mes(mes),
         hoy=hoy, proximo_ingreso=fechas.proximo_ingreso(hoy, [ip.fecha_en for ip in activos]),
+        enviado_a_otras_cuentas=enviado_a_otras_cuentas(mes, hoy),
     )
     resultado = calcular_disponible(entrada)
     return {

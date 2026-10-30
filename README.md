@@ -125,7 +125,7 @@ La idea es comprar con la tarjeta y **pagar lo contado antes del cierre**, para 
 
 ## Reglas de negocio implementadas
 
-- **Disponible real del mes** = ingresos (recibidos + esperados) − gastado hasta hoy − comprometido pendiente − ahorro planificado.
+- **Disponible real del mes** = ingresos (recibidos + esperados) − gastado hasta hoy − comprometido pendiente − ahorro planificado − lo enviado desde la cuenta principal a otras cuentas en el mes (neto de lo que vuelve; sin contar la transferencia del ahorro del mes, que ya va en «ahorro planificado»). Una transferencia sigue sin ser gasto ni ingreso, pero ese dinero ya salió de la cuenta.
 - **Disponible por día** = disponible real ÷ días desde hoy (inclusive) hasta el día anterior al próximo ingreso (mínimo 1).
   Si hoy es el día de ingreso, el próximo es el del mes siguiente; si el mes es más corto que el día configurado (30 en
   febrero) se usa su último día. Un disponible negativo se divide truncando hacia cero.

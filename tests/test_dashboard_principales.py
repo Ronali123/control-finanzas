@@ -63,3 +63,21 @@ def test_el_ingreso_extra_excluye_los_ingresos_programados_y_respeta_el_mes(clie
     assert [m.monto for m in extras] == [35_000]
     html = client.get("/").get_data(as_text=True)
     assert "Ingreso extra" in html and "$35.000" in html
+
+
+def test_lo_enviado_a_otras_cuentas_baja_el_disponible_pero_no_el_ahorro_del_mes(client, base):
+    from app.services import ahorro, consultas
+    hoy = date(2026, 10, 17)
+    principal, ahorro_cta = base["principal"], base["ahorro"]
+    antes = consultas.resumen_mes(hoy, "2026-10")["resultado"].disponible_real
+    ahorro.guardar("2026-10", 300_000, date(2026, 10, 15), principal, ahorro_cta)                 # ahorro del mes: ya se descuenta como planificado
+    db.session.add(Movimiento(tipo="transferencia", fecha=date(2026, 10, 16), monto=250_000, descripcion="a otra cuenta",
+                              cuenta_id=principal.id, cuenta_destino_id=ahorro_cta.id))
+    db.session.commit()
+    assert consultas.enviado_a_otras_cuentas("2026-10", hoy) == 250_000                   # no cuenta los 300.000 del ahorro del mes
+    db.session.add(Movimiento(tipo="transferencia", fecha=date(2026, 10, 17), monto=50_000, descripcion="vuelve",
+                              cuenta_id=ahorro_cta.id, cuenta_destino_id=principal.id))
+    db.session.commit()
+    assert consultas.enviado_a_otras_cuentas("2026-10", hoy) == 200_000                   # lo que vuelve a la principal se suma
+    despues = consultas.resumen_mes(hoy, "2026-10")["resultado"].disponible_real
+    assert antes - despues == 300_000 + 200_000

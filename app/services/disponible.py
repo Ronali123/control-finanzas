@@ -7,6 +7,7 @@ Disponible real del mes =
     - gastado hasta hoy
     - comprometido pendiente
     - ahorro planificado del mes
+    - lo enviado desde la cuenta principal a otras cuentas (neto de lo que vuelve), aparte del ahorro del mes
 Disponible por día = disponible real / días que faltan para el próximo ingreso.
 Además se informa el «disponible con lo ya recibido»: lo mismo sin contar los ingresos esperados.
 """
@@ -23,6 +24,7 @@ class EntradaDisponible:
     ahorro_planificado: int
     hoy: date
     proximo_ingreso: date
+    enviado_a_otras_cuentas: int = 0   # neto: lo que sale de la principal hacia otras cuentas menos lo que vuelve
 
 
 @dataclass(frozen=True)
@@ -52,6 +54,7 @@ def calcular_disponible(e: EntradaDisponible) -> ResultadoDisponible:
     ingresos_total = e.ingresos_recibidos + e.ingresos_esperados
     disponible_real = (
         ingresos_total - e.gastado_hasta_hoy - e.comprometido_pendiente - e.ahorro_planificado
+        - e.enviado_a_otras_cuentas
     )
     disponible_recibido = disponible_real - e.ingresos_esperados
     dias = dias_hasta_proximo_ingreso(e.hoy, e.proximo_ingreso)
