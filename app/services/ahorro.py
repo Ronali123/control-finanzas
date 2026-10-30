@@ -60,7 +60,7 @@ def deshacer(guardado: AhorroGuardado) -> None:
 
 ACCIONES = {
     "enviar": "Enviar desde mi cuenta principal",
-    "recibir": "Recibir dinero aquí (me lo depositan directo)",
+    "recibir": "Ingreso directo a esta cuenta (me lo depositan sin pasar por la principal)",
     "sacar": "Sacar de aquí (retiro)",
     "devolver": "Mover a mi cuenta principal",
 }

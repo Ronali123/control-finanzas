@@ -81,3 +81,22 @@ def test_lo_enviado_a_otras_cuentas_baja_el_disponible_pero_no_el_ahorro_del_mes
     assert consultas.enviado_a_otras_cuentas("2026-10", hoy) == 200_000                   # lo que vuelve a la principal se suma
     despues = consultas.resumen_mes(hoy, "2026-10")["resultado"].disponible_real
     assert antes - despues == 300_000 + 200_000
+
+
+def test_lo_que_pasa_solo_entre_cuentas_de_ahorro_o_hacia_afuera_no_toca_el_disponible(client, base):
+    from app.models import Cuenta
+    from app.services import consultas
+    hoy = date(2026, 10, 17)
+    otra = Cuenta(nombre="Otra ahorro", tipo="ahorro", saldo_inicial=0)
+    db.session.add(otra)
+    db.session.commit()
+    antes = consultas.resumen_mes(hoy, "2026-10")["resultado"].disponible_real
+    db.session.add_all([
+        Movimiento(tipo="transferencia", fecha=hoy, monto=100_000, descripcion="entre ahorros", cuenta_id=base["ahorro"].id, cuenta_destino_id=otra.id),
+        Movimiento(tipo="retiro", fecha=hoy, monto=40_000, descripcion="sale al exterior", cuenta_id=base["ahorro"].id),
+        Movimiento(tipo="deposito", fecha=hoy, monto=60_000, descripcion="ingreso directo", cuenta_id=otra.id),
+    ])
+    db.session.commit()
+    assert consultas.resumen_mes(hoy, "2026-10")["resultado"].disponible_real == antes
+    assert "Ingreso directo a esta cuenta" in client.get("/ahorro/?accion=recibir").get_data(as_text=True)
+    assert 'value="recibir" selected' in client.get("/ahorro/?accion=recibir").get_data(as_text=True)

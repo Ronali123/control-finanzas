@@ -22,11 +22,12 @@
 <section class="panel">
   <h2>{{ c.nombre }}{% if c.banco %} <span class="sub">· {{ c.banco }}</span>{% endif %}</h2>
   <p class="cifra">{{ monto(saldos[c.id]) }}</p>
+  <p><a class="btn secundario chico" href="{{ url_for('ahorro.index', c=c.id, accion='recibir') }}#mover">+ Ingreso directo a esta cuenta</a></p>
 
-  <h3>Mover dinero</h3>
+  <h3 id="mover">Mover dinero</h3>
   <form method="post" action="{{ url_for('ahorro.movimiento', cuenta_id=c.id) }}" class="rejilla-form">
     <label class="campo ancho"><span class="etiqueta">¿Qué quieres hacer? *</span>
-      <select name="accion" required>{% for clave, texto in acciones.items() %}<option value="{{ clave }}">{{ texto }}</option>{% endfor %}</select></label>
+      <select name="accion" required>{% for clave, texto in acciones.items() %}<option value="{{ clave }}" {{ 'selected' if clave == accion_inicial }}>{{ texto }}</option>{% endfor %}</select></label>
     <label class="campo"><span class="etiqueta">Monto *</span>
       <input type="text" inputmode="numeric" data-miles name="monto" placeholder="$0" autocomplete="off" required></label>
     <label class="campo"><span class="etiqueta">Fecha</span>
@@ -37,7 +38,7 @@
       <input type="text" name="descripcion" maxlength="200" autocomplete="off"></label>
     <div class="acciones-form ancho"><button class="btn primario">Registrar</button></div>
   </form>
-  {% if principal %}<p class="ayuda">«Enviar» y «Mover a mi cuenta principal» usan {{ principal.nombre }}. Recibir y sacar no son ingreso ni gasto.</p>{% endif %}
+  {% if principal %}<p class="ayuda">«Enviar» y «Mover a mi cuenta principal» usan {{ principal.nombre }}. El ingreso directo y los retiros no son ingreso ni gasto del mes, y los movimientos entre cuentas de ahorro tampoco afectan tu disponible.</p>{% endif %}
 
   <h3>Historial</h3>
   {% if historial %}

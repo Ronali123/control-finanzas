@@ -21,7 +21,8 @@ def index():
     return render_template(
         "ahorro/index.html", cuentas=cuentas, elegida=elegida, saldos=saldos, total=sum(saldos[c.id] for c in cuentas),
         acciones=ahorro.ACCIONES, historial=ahorro.historial(elegida) if elegida else [], efecto=ahorro.efecto_en_cuenta,
-        principal=Cuenta.query.filter_by(tipo="principal", activa=True).first(), mes_por_defecto=consultas.mes_activo(hoy()))
+        principal=Cuenta.query.filter_by(tipo="principal", activa=True).first(), mes_por_defecto=consultas.mes_activo(hoy()),
+        accion_inicial=request.args.get("accion") if request.args.get("accion") in ahorro.ACCIONES else "enviar")
 
 
 @bp.route("/cuenta/<int:cuenta_id>/movimiento", methods=["POST"])
