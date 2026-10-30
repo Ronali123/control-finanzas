@@ -25,6 +25,13 @@ def mes_activo(hoy: date) -> str:
     return max(fechas.mes_clave(hoy), ultimo or "")
 
 
+def ingresos_extra(mes: str, hoy: date) -> list[Movimiento]:
+    """Ingresos ya recibidos del mes que no vienen de un ingreso programado (sueldo): transferencias, otros ingresos, etc."""
+    return (Movimiento.query.filter(Movimiento.tipo == "ingreso", Movimiento.mes == mes, Movimiento.fecha <= hoy,
+                                    Movimiento.ingreso_programado_id.is_(None))
+            .order_by(Movimiento.fecha.desc(), Movimiento.id.desc()).all())
+
+
 def resumen_mes(hoy: date, mes: str | None = None) -> dict:
     """Entradas y resultado del disponible real y por día del mes `mes` (por defecto el de `hoy`).
     Un movimiento cuenta en el mes al que pertenece (`Movimiento.mes`), no necesariamente el de su fecha."""

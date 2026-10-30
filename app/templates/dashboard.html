@@ -35,6 +35,17 @@
     <p class="ayuda">El saldo real solo se muestra para el mes en curso ({{ mes_activo|mes_nombre }}).</p>
   </article>
   {% endif %}
+  <article class="hero {{ 'bueno' if total_extra }}">
+    <h2>Ingreso extra</h2>
+    <p class="cifra">{{ total_extra|clp }}</p>
+    <p class="ayuda">Lo recibido en {{ mes|mes_nombre }} fuera de tus ingresos programados (transferencias, otros ingresos).</p>
+    {% if ingresos_extra %}
+      <ul class="sub-cat">
+        {% for m in ingresos_extra[:3] %}<li>{{ m.fecha|dia_mes }} · {{ m.descripcion or m.categoria.nombre }} <span class="derecha">{{ m.monto|clp }}</span></li>{% endfor %}
+        {% if ingresos_extra|length > 3 %}<li class="sub">+ {{ ingresos_extra|length - 3 }} más (ver en Movimientos)</li>{% endif %}
+      </ul>
+    {% endif %}
+  </article>
 </section>
 
 <section class="panel" aria-label="Gasto por categoría principal">

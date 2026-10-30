@@ -46,3 +46,20 @@ def test_el_dashboard_muestra_saldo_en_banco_y_las_categorias_principales(client
     assert "por categoría principal" in html and "grafico-principales" in html
     otro = client.get("/?mes=2026-08").get_data(as_text=True)
     assert "solo se muestra para el mes en curso" in otro and "Aún no hay gastos ni presupuesto" in otro
+
+
+def test_el_ingreso_extra_excluye_los_ingresos_programados_y_respeta_el_mes(client, base):
+    from app.services import consultas
+    cuenta, cat = base["principal"], base["sueldo_cat"]
+    db.session.add_all([
+        Movimiento(tipo="ingreso", fecha=date(2026, 10, 10), monto=1_800_000, descripcion="Sueldo", categoria_id=cat.id,
+                   cuenta_id=cuenta.id, ingreso_programado_id=base["sueldo"].id),
+        Movimiento(tipo="ingreso", fecha=date(2026, 10, 12), monto=35_000, descripcion="Transferencia", categoria_id=cat.id, cuenta_id=cuenta.id),
+        Movimiento(tipo="ingreso", fecha=date(2026, 9, 12), monto=99_000, descripcion="De septiembre", categoria_id=cat.id, cuenta_id=cuenta.id),
+        Movimiento(tipo="ingreso", fecha=date(2026, 10, 25), monto=7_000, descripcion="Futuro", categoria_id=cat.id, cuenta_id=cuenta.id),
+    ])
+    db.session.commit()
+    extras = consultas.ingresos_extra("2026-10", date(2026, 10, 17))
+    assert [m.monto for m in extras] == [35_000]
+    html = client.get("/").get_data(as_text=True)
+    assert "Ingreso extra" in html and "$35.000" in html
