@@ -18,6 +18,9 @@ COLUMNAS_NUEVAS = {
     "categoria": {
         "padre_id": "INTEGER REFERENCES categoria (id)",
     },
+    "gasto_programado": {
+        "tarjeta_id": "INTEGER REFERENCES tarjeta_credito (id)",
+    },
     "ingreso_programado": {
         "ultimo_dia_habil": "BOOLEAN NOT NULL DEFAULT 0",
     },

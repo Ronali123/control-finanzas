@@ -45,7 +45,7 @@
             <button type="button" class="btn-icono primario" data-pagar
                     data-url="{{ url_for('programados.pagar', id=i.id) }}" data-nombre="{{ gp.nombre }}"
                     data-estimado="{{ i.monto_estimado|clp }}" data-monto="{{ i.monto_estimado|miles }}"
-                    data-cuenta="{{ gp.cuenta_id or (cuenta_principal.id if cuenta_principal else '') }}"
+                    data-medio="{{ ('t:' ~ gp.tarjeta_id) if gp.tarjeta_id else ('c:' ~ (gp.cuenta_id or (cuenta_principal.id if cuenta_principal else ''))) }}"
                     title="Pagar" aria-label="Pagar {{ gp.nombre }}" aria-haspopup="dialog">{{ icono('pagar') }}</button>
           {% else %}
             {{ boton_icono_post(url_for('programados.deshacer', id=i.id), 'deshacer', 'Deshacer pago', '', '¿Deshacer este pago? Se borrará el movimiento de gasto.') }}
@@ -77,7 +77,7 @@
         <td>{% if g.categoria %}{{ g.categoria.icono }} {{ g.categoria.nombre }}{% endif %}</td>
         <td class="num">{{ g.monto|clp }}{% if g.tipo == 'variable_recurrente' %}<br><small class="sub">estimado inicial</small>{% endif %}{% if g.credito and g.credito.moneda == 'UF' %}<br><small class="sub">{{ g.credito.cuota|uf_texto }} UF</small>{% endif %}</td>
         <td>{{ g.dia_vencimiento }}</td>
-        <td>{{ g.cuenta.nombre if g.cuenta else '—' }}</td>
+        <td>{{ ('💳 ' ~ g.tarjeta.nombre) if g.tarjeta else (g.cuenta.nombre if g.cuenta else '—') }}</td>
         <td class="acciones-fila">
           {% if g.credito %}
             {{ enlace_icono(url_for('configuracion.seccion', clave='creditos', editar=g.credito.id), 'ir', 'Ver el crédito') }}
@@ -108,10 +108,13 @@
       <input type="text" inputmode="numeric" data-miles name="monto_real" id="pago-monto" autocomplete="off" required></label>
     <label class="campo"><span class="etiqueta">Fecha de pago</span>
       <input type="date" name="fecha" id="pago-fecha" value="{{ hoy.isoformat() }}" max="{{ hoy.isoformat() }}" required></label>
-    <label class="campo"><span class="etiqueta">Pagar desde</span>
-      <select name="cuenta_id" id="pago-cuenta" required>
-        {% for c in cuentas_activas %}<option value="{{ c.id }}">{{ c.nombre }}</option>{% endfor %}
+    <label class="campo"><span class="etiqueta">Pagar con</span>
+      <select name="medio" id="pago-medio" required>
+        <optgroup label="Cuentas">{% for c in cuentas_activas %}<option value="c:{{ c.id }}">{{ c.nombre }}</option>{% endfor %}</optgroup>
+        {% if tarjetas_activas %}<optgroup label="Tarjetas de crédito">{% for t in tarjetas_activas %}<option value="t:{{ t.id }}">💳 {{ t.nombre }}</option>{% endfor %}</optgroup>{% endif %}
       </select></label>
+    <p class="ayuda" id="pago-ayuda-tarjeta" hidden>Con tarjeta no sale plata de tus cuentas ahora: el monto queda «por pagar con tarjeta»
+      (pásalo por Tarjetas → Pagar antes del cierre) y el gasto cuenta en su categoría.</p>
     <div class="acciones-form">
       <button type="button" class="btn secundario" id="pago-cancelar">Cancelar</button>
       <button class="btn primario">Confirmar pago</button>

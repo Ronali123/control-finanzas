@@ -6,7 +6,8 @@ from datetime import date
 
 from ..db import db
 from ..models import (
-    Categoria, Credito, GastoProgramado, InstanciaGastoProgramado, IngresoProgramado, Movimiento,
+    Categoria, CompraTarjeta, Credito, GastoProgramado, InstanciaGastoProgramado, IngresoProgramado, Movimiento,
+    TarjetaCredito,
 )
 from . import ajustes, fechas, presupuesto_calculo, uf
 
@@ -83,16 +84,30 @@ def mes_generable(mes: str, hoy: date, activo: str) -> bool:
 
 # --- pago -------------------------------------------------------------------------------------
 
-def pagar_instancia(inst: InstanciaGastoProgramado, monto_real: int, fecha: date, cuenta_id: int) -> Movimiento:
-    """Registra el gasto real, marca la instancia como pagada y, si es cuota de crédito, la cuenta."""
+def pagar_instancia(inst: InstanciaGastoProgramado, monto_real: int, fecha: date, cuenta_id: int | None = None,
+                    tarjeta_id: int | None = None) -> Movimiento:
+    """Registra el gasto real, marca la instancia como pagada y, si es cuota de crédito, la cuenta.
+
+    Con `cuenta_id` el dinero sale de esa cuenta. Con `tarjeta_id` se carga a la tarjeta: queda como compra al contado
+    «por pagar con tarjeta» (se paga antes del cierre) y el gasto cuenta en su categoría de todos modos."""
     if inst.estado == "pagado":
         raise ErrorNegocio("Este gasto ya está pagado.")
+    if cuenta_id is not None and tarjeta_id is not None:
+        raise ErrorNegocio("Elige con qué se paga: una cuenta o una tarjeta, no ambas.")
     gp = inst.gasto_programado
-    mov = Movimiento(
-        fecha=fecha, monto=monto_real, descripcion=gp.nombre, tipo="gasto",
-        categoria_id=gp.categoria_id, cuenta_id=cuenta_id, mes=inst.mes,  # pertenece al mes de la instancia, se pague cuando se pague
-    )
-    db.session.add(mov)
+    if tarjeta_id is not None:
+        from . import tarjetas  # import local: tarjetas ya importa este módulo
+        tarjeta = db.session.get(TarjetaCredito, tarjeta_id)
+        if tarjeta is None or not tarjeta.activa:
+            raise ErrorNegocio("Tarjeta: elige una tarjeta activa.")
+        compra = tarjetas.registrar_compra(tarjeta, fecha, gp.nombre, gp.categoria, monto_real, mes=inst.mes).compra
+        mov = Movimiento.query.filter_by(compra_tarjeta_id=compra.id).first()
+    else:
+        mov = Movimiento(
+            fecha=fecha, monto=monto_real, descripcion=gp.nombre, tipo="gasto",
+            categoria_id=gp.categoria_id, cuenta_id=cuenta_id, mes=inst.mes,  # pertenece al mes de la instancia, se pague cuando se pague
+        )
+        db.session.add(mov)
     db.session.flush()
     inst.monto_real = monto_real
     inst.estado = "pagado"
@@ -117,7 +132,11 @@ def deshacer_pago(inst: InstanciaGastoProgramado) -> None:
     inst.movimiento_id = None
     db.session.flush()
     if mov is not None:
-        db.session.delete(mov)
+        if mov.compra_tarjeta_id is not None:   # pagado con tarjeta: se borra también la compra que lo originó
+            from . import tarjetas
+            tarjetas.eliminar_compra(db.session.get(CompraTarjeta, mov.compra_tarjeta_id))
+        else:
+            db.session.delete(mov)
     credito = gp.credito
     if credito is not None:
         credito.cuotas_pagadas = max(0, credito.cuotas_pagadas - 1)

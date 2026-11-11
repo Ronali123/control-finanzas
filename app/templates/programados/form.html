@@ -4,7 +4,7 @@
 {% block atributos_cuerpo %}data-edicion{% endblock %}
 
 {% block contenido %}
-{% set val = valores if valores else ({'tipo': 'fijo', 'cuenta_id': cuenta_principal.id if cuenta_principal else ''} if not gasto else {'nombre': gasto.nombre, 'categoria_id': gasto.categoria_id, 'monto': gasto.monto, 'dia_vencimiento': gasto.dia_vencimiento, 'cuenta_id': gasto.cuenta_id, 'tipo': gasto.tipo}) %}
+{% set val = valores if valores else ({'tipo': 'fijo', 'cuenta_id': cuenta_principal.id if cuenta_principal else ''} if not gasto else {'nombre': gasto.nombre, 'categoria_id': gasto.categoria_id, 'monto': gasto.monto, 'dia_vencimiento': gasto.dia_vencimiento, 'cuenta_id': gasto.cuenta_id, 'tarjeta_id': gasto.tarjeta_id, 'tipo': gasto.tipo}) %}
 <div class="encabezado-pagina"><h1>{{ 'Editar' if gasto else 'Agregar' }} gasto programado</h1></div>
 <form method="post" {% if not gasto %}action="{{ url_for('programados.nuevo') }}" {% endif %}class="panel formulario rejilla-form">
   <label class="campo"><span class="etiqueta">Nombre *</span><input type="text" name="nombre" maxlength="80" value="{{ val.get('nombre', '') }}" required></label>
@@ -18,9 +18,12 @@
   <label class="campo"><span class="etiqueta">Monto mensual (o estimado inicial) *</span>
     <input type="text" inputmode="numeric" data-miles name="monto" value="{{ val.get('monto')|miles if val.get('monto') is integer else val.get('monto', '') }}" required></label>
   <label class="campo"><span class="etiqueta">Día de vencimiento *</span><input type="number" name="dia_vencimiento" min="1" max="31" value="{{ val.get('dia_vencimiento', '') }}" required></label>
-  <label class="campo"><span class="etiqueta">Se paga desde</span>
-    <select name="cuenta_id"><option value="">— elegir al pagar —</option>
-      {% for c in cuentas_activas %}<option value="{{ c.id }}" {{ 'selected' if val.get('cuenta_id')|string == c.id|string }}>{{ c.nombre }}</option>{% endfor %}</select></label>
+  {% set medio_sel = val.get('medio') or ('t:' ~ val.get('tarjeta_id') if val.get('tarjeta_id') else ('c:' ~ val.get('cuenta_id') if val.get('cuenta_id') else '')) %}
+  <label class="campo"><span class="etiqueta">Se paga con</span>
+    <select name="medio"><option value="">— elegir al pagar —</option>
+      <optgroup label="Cuentas">{% for c in cuentas_activas %}<option value="c:{{ c.id }}" {{ 'selected' if medio_sel == 'c:' ~ c.id }}>{{ c.nombre }}</option>{% endfor %}</optgroup>
+      {% if tarjetas_activas %}<optgroup label="Tarjetas de crédito">{% for t in tarjetas_activas %}<option value="t:{{ t.id }}" {{ 'selected' if medio_sel == 't:' ~ t.id }}>💳 {{ t.nombre }}</option>{% endfor %}</optgroup>{% endif %}
+    </select></label>
   <p class="ayuda ancho">Los pagos ya hechos no cambian. En un fijo, el mes en curso (si está pendiente) toma el nuevo monto. En un variable,
     el monto es solo el estimado inicial: cuando hay meses pagados se usa su promedio.</p>
   <div class="acciones-form">

@@ -39,7 +39,7 @@ python -m venv .venv                      # una sola vez
 |---|---|
 | **Dashboard** | Disponible real del mes y **saldo en banco** (para compararlo con tu banco), gasto del mes **por categoría principal** (con presupuesto y subcategorías), cómo se calcula, ingresos esperados, **pagar la tarjeta antes del cierre**, torta por categoría, próximos vencimientos (incluye pagos de tarjeta), cuentas, deudas y últimos movimientos. |
 | **Movimientos** | Lista filtrable; crear, editar y borrar gastos, ingresos y transferencias. En un gasto eliges **Pagar con: Cuenta o Tarjeta** (contado o en cuotas). |
-| **Gastos programados** | Pendientes y pagados del mes (el ícono ✓ abre un modal para confirmar el pago: monto real, fecha y cuenta; «Deshacer» lo revierte) y la lista de gastos fijos. |
+| **Gastos programados** | Pendientes y pagados del mes (el ícono ✓ abre un modal para confirmar el pago: monto real, fecha y «Pagar con» una cuenta o una tarjeta de crédito; «Deshacer» lo revierte). Si se paga con tarjeta, el gasto cuenta en su categoría de siempre y queda «por pagar con tarjeta» (se suma a lo que conviene pagar antes del cierre) sin sacar plata de tus cuentas. Cada gasto puede recordar su tarjeta o cuenta habitual y la lista de gastos fijos. |
 | **Tarjetas** | Una pestaña por tarjeta: próximo cierre, cupo editable, detalle de lo comprado al contado desde el último cierre y botón «Pagar». |
 | **Presupuesto** | Monto por categoría y mes, barras de avance (verde < 70 %, amarillo 70–90 %, rojo > 90 %), «Copiar mes anterior», «Usar sugeridos» y el semáforo del mes. |
 | **Configuración** | Cuentas, categorías, tarjetas (nombre, banco y día de cierre), créditos, ingresos recurrentes y parámetros. |

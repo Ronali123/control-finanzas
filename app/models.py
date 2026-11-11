@@ -125,11 +125,13 @@ class GastoProgramado(db.Model):
     tipo = db.Column(db.String(20), nullable=False, default="fijo")
     monto = db.Column(db.Integer, nullable=False)  # monto fijo, o estimado manual en variables
     dia_vencimiento = db.Column(db.Integer, nullable=False, default=1)
-    cuenta_id = db.Column(db.Integer, db.ForeignKey("cuenta.id"))  # medio de pago
+    cuenta_id = db.Column(db.Integer, db.ForeignKey("cuenta.id"))  # medio de pago habitual: una cuenta...
+    tarjeta_id = db.Column(db.Integer, db.ForeignKey("tarjeta_credito.id"))  # ...o una tarjeta de crédito
     activo = db.Column(db.Boolean, nullable=False, default=True)
 
     categoria = db.relationship("Categoria")
     cuenta = db.relationship("Cuenta")
+    tarjeta = db.relationship("TarjetaCredito")
 
 
 class InstanciaGastoProgramado(db.Model):

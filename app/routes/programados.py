@@ -2,7 +2,9 @@
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from ..db import db
-from ..models import Categoria, Cuenta, GastoProgramado, InstanciaGastoProgramado, TIPOS_GASTO_PROGRAMADO
+from ..models import (
+    Categoria, Cuenta, GastoProgramado, InstanciaGastoProgramado, TarjetaCredito, TIPOS_GASTO_PROGRAMADO,
+)
 from ..reloj import hoy
 from ..services import ajustes, consultas, fechas, programados, validacion as v
 from ..services.validacion import ErrorValidacion
@@ -10,13 +12,30 @@ from ..services.validacion import ErrorValidacion
 bp = Blueprint("programados", __name__, url_prefix="/programados")
 
 
-def _leer(form, existente: GastoProgramado | None = None) -> dict:
-    cuenta_id = None
-    if form.get("cuenta_id"):
-        cuenta = db.session.get(Cuenta, int(form["cuenta_id"])) if form["cuenta_id"].isdigit() else None
-        if cuenta is None:
+def _medio(form) -> tuple[int | None, int | None]:
+    """(cuenta_id, tarjeta_id) del medio de pago elegido. El campo `medio` vale «c:ID» (cuenta) o «t:ID» (tarjeta);
+    se acepta también `cuenta_id` suelto. Sin elección devuelve (None, None)."""
+    texto = (form.get("medio") or "").strip()
+    if not texto and form.get("cuenta_id"):
+        texto = f"c:{form['cuenta_id']}"
+    if not texto:
+        return None, None
+    clase, _, ident = texto.partition(":")
+    if clase not in ("c", "t") or not ident.isdigit():
+        raise ErrorValidacion("Medio de pago: elección inválida.")
+    if clase == "c":
+        cuenta = db.session.get(Cuenta, int(ident))
+        if cuenta is None or not cuenta.activa:
             raise ErrorValidacion("Medio de pago: cuenta inválida.")
-        cuenta_id = cuenta.id
+        return cuenta.id, None
+    tarjeta = db.session.get(TarjetaCredito, int(ident))
+    if tarjeta is None or not tarjeta.activa:
+        raise ErrorValidacion("Medio de pago: tarjeta inválida.")
+    return None, tarjeta.id
+
+
+def _leer(form, existente: GastoProgramado | None = None) -> dict:
+    cuenta_id, tarjeta_id = _medio(form)
     categoria = db.session.get(Categoria, int(form["categoria_id"])) if (form.get("categoria_id") or "").isdigit() else None
     if categoria is None or categoria.tipo != "gasto":
         raise ErrorValidacion("Categoría: elige una categoría de gasto.")
@@ -27,6 +46,7 @@ def _leer(form, existente: GastoProgramado | None = None) -> dict:
         "monto": v.monto(form.get("monto"), "Monto mensual" if tipo == "fijo" else "Monto estimado inicial"),
         "dia_vencimiento": v.dia_del_mes(form.get("dia_vencimiento"), "Día de vencimiento"),
         "cuenta_id": cuenta_id,
+        "tarjeta_id": tarjeta_id,
         "tipo": tipo,
     }
 
@@ -139,14 +159,17 @@ def reactivar(id: int):
 def pagar(id: int):
     inst = db.get_or_404(InstanciaGastoProgramado, id)
     try:
-        cuenta = db.session.get(Cuenta, int(request.form.get("cuenta_id") or 0))
-        if cuenta is None or not cuenta.activa:
-            raise ErrorValidacion("Cuenta: elige desde qué cuenta pagas.")
+        cuenta_id, tarjeta_id = _medio(request.form)
+        if cuenta_id is None and tarjeta_id is None:
+            raise ErrorValidacion("Pagar con: elige una cuenta o una tarjeta.")
         fecha_pago = v.fecha(request.form.get("fecha") or hoy().isoformat(), "Fecha de pago")
         if fecha_pago > hoy():
             raise ErrorValidacion("Fecha de pago: no puede ser futura.")
-        programados.pagar_instancia(inst, v.monto(request.form.get("monto_real"), "Monto real"), fecha_pago, cuenta.id)
-        flash(f"«{inst.gasto_programado.nombre}» pagado.", "ok")
+        programados.pagar_instancia(inst, v.monto(request.form.get("monto_real"), "Monto real"), fecha_pago, cuenta_id, tarjeta_id)
+        if tarjeta_id is not None:
+            flash(f"«{inst.gasto_programado.nombre}» cargado a la tarjeta: queda por pagar antes del cierre.", "ok")
+        else:
+            flash(f"«{inst.gasto_programado.nombre}» pagado.", "ok")
     except (ErrorValidacion, programados.ErrorNegocio) as error:
         flash(str(error), "error")
     return redirect(request.referrer or url_for("programados.lista"))
