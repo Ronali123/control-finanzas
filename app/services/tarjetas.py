@@ -113,6 +113,13 @@ class FilaContado:
 
 
 @dataclass
+class FilaCaducada:
+    """Compra al contado que no se pagó antes del cierre: ya va en el estado de cuenta (se limpia al pagar la facturación)."""
+    compra: CompraTarjeta
+    pendiente: int
+
+
+@dataclass
 class FilaCuotas:
     """Una compra en cuotas y los meses en que se factura cada cuota (según el día de cierre)."""
     compra: CompraTarjeta
@@ -146,6 +153,8 @@ class ResumenTarjeta:
     por_pagar: int = 0                # lo que falta pagar de lo contado, antes del cierre
     estado_anterior: int = 0          # lo contado en el ciclo anterior que aún no pagas (ya está en tu estado de cuenta)
     cierre_anterior: date | None = None
+    caducados: list[FilaCaducada] = field(default_factory=list)  # contado sin pagar de ciclos cerrados, sin facturación pagada después
+    pagos: list = field(default_factory=list)                    # últimos pagos de la tarjeta (más reciente primero)
     cuotas: list = field(default_factory=list)          # compras en cuotas con cuotas por facturar (solo informativo)
     cuotas_por_mes: list = field(default_factory=list)  # [{mes, total, items}] de los próximos cierres
 
@@ -189,32 +198,46 @@ def resumen_tarjeta(tarjeta: TarjetaCredito, hoy: date) -> ResumenTarjeta:
                .filter(CompraTarjeta.tarjeta_id == tarjeta.id, CompraTarjeta.tipo == "compra", CompraTarjeta.num_cuotas == 1,
                        CompraTarjeta.fecha >= ciclo.desde, CompraTarjeta.fecha <= hoy)
                .order_by(CompraTarjeta.fecha, CompraTarjeta.id).all())
-    def pagos_entre(desde: date, hasta: date) -> int:
-        return db.session.query(func.sum(Movimiento.monto)).filter(
-            Movimiento.tarjeta_id == tarjeta.id, Movimiento.tipo == "pago_tarjeta",
-            Movimiento.fecha >= desde, Movimiento.fecha <= hasta).scalar() or 0
-
-    # Los pagos cubren primero lo más antiguo: el estado anterior (lo contado en el ciclo que ya cerró) y, con lo que sobre, lo de ahora.
+    # Solo los pagos «anticipados» cubren compras registradas (lo más antiguo primero). Un pago de facturación no cubre compras:
+    # paga el estado de cuenta y limpia los caducados (lo contado en ciclos ya cerrados) que quedaron antes de él.
+    todas = (CompraTarjeta.query
+             .filter(CompraTarjeta.tarjeta_id == tarjeta.id, CompraTarjeta.tipo == "compra", CompraTarjeta.num_cuotas == 1,
+                     CompraTarjeta.fecha <= hoy)
+             .order_by(CompraTarjeta.fecha, CompraTarjeta.id).all())
+    pagos_t = (Movimiento.query.filter(Movimiento.tarjeta_id == tarjeta.id, Movimiento.tipo == "pago_tarjeta")
+               .order_by(Movimiento.fecha, Movimiento.id).all())
+    fechas_factura = [m.fecha for m in pagos_t if m.tipo_pago == "facturacion"]
+    periodos = calc.periodos_por_cierre(tarjeta.dia_cierre, min([c.fecha for c in todas] + [ciclo.desde]), hoy)
+    cierre_de = lambda f: next(p.hasta for p in periodos if p.hasta >= f)
+    # una compra queda limpia si, después de cerrar su ciclo, hubo un pago de facturación
+    limpia = lambda c: cierre_de(c.fecha) < ciclo.desde and any(f > cierre_de(c.fecha) for f in fechas_factura)
+    restante = {c.id: c.monto_total for c in todas}
+    for m in pagos_t:
+        if m.tipo_pago == "facturacion":
+            continue
+        resto = m.monto
+        for c in todas:
+            if resto == 0:
+                break
+            if restante[c.id] == 0 or limpia(c) or c.fecha > m.fecha:
+                continue
+            usado = min(resto, restante[c.id])
+            restante[c.id] -= usado
+            resto -= usado
+    caducados = [FilaCaducada(c, restante[c.id]) for c in todas
+                 if c.fecha < ciclo.desde and restante[c.id] > 0 and not limpia(c)]
+    estado_anterior = sum(f.pendiente for f in caducados)
     dia_previo = ciclo.desde - timedelta(days=1)
     previo = calc.periodos_por_cierre(tarjeta.dia_cierre, dia_previo, dia_previo)[0]
-    contado_previo = db.session.query(func.sum(CompraTarjeta.monto_total)).filter(
-        CompraTarjeta.tarjeta_id == tarjeta.id, CompraTarjeta.tipo == "compra", CompraTarjeta.num_cuotas == 1,
-        CompraTarjeta.fecha >= previo.desde, CompraTarjeta.fecha <= previo.hasta).scalar() or 0
-    restante_previo = contado_previo - min(contado_previo, pagos_entre(previo.desde, previo.hasta))
-    pagos_ciclo = pagos_entre(ciclo.desde, hoy)
-    estado_anterior = restante_previo - min(restante_previo, pagos_ciclo)
-    pagado = pagos_ciclo - min(restante_previo, pagos_ciclo)
-    restante, filas = pagado, []
-    for c in compras:                       # los pagos cubren primero lo más antiguo
-        usado = min(restante, c.monto_total)
-        restante -= usado
-        filas.append(FilaContado(c, usado))
+    filas = [FilaContado(c, c.monto_total - restante[c.id]) for c in compras]
+    pagado = sum(f.pagado for f in filas)
     total = sum(c.monto_total for c in compras)
     cuotas, por_mes = _cuotas_informativas(tarjeta, hoy)
     return ResumenTarjeta(
         tarjeta, cupo, sin_cierre=False, cierre=ciclo.hasta, dias_para_cierre=calc.dias_para(ciclo.hasta, hoy),
         desde=ciclo.desde, contado=filas, total_contado=total, pagado=pagado, por_pagar=max(0, total - pagado),
-        estado_anterior=estado_anterior, cierre_anterior=previo.hasta,
+        estado_anterior=estado_anterior, cierre_anterior=previo.hasta, caducados=caducados,
+        pagos=list(reversed(pagos_t))[:10],
         cuotas=cuotas, cuotas_por_mes=por_mes)
 
 
@@ -239,12 +262,22 @@ def _cuotas_informativas(tarjeta: TarjetaCredito, hoy: date):
 
 # --- pagos ------------------------------------------------------------------------------------
 
-def registrar_pago(tarjeta: TarjetaCredito, cuenta: Cuenta, monto: int, fecha: date, mes: str | None = None) -> Movimiento:
-    """Pago de la tarjeta («Pago tarjeta de crédito») desde una cuenta: baja el saldo de la cuenta y la deuda."""
+TIPOS_PAGO = {"anticipado": "Pago anticipado de compras", "facturacion": "Monto de facturación"}
+
+
+def registrar_pago(tarjeta: TarjetaCredito, cuenta: Cuenta, monto: int, fecha: date, mes: str | None = None,
+                   tipo_pago: str = "anticipado") -> Movimiento:
+    """Pago de la tarjeta desde una cuenta: baja el saldo de la cuenta y la deuda.
+
+    «anticipado» cubre compras ya registradas (pasan de «por pagar» a gastado). «facturacion» paga el estado de cuenta:
+    es plata que sale este mes y limpia la lista de caducados."""
     if monto <= 0:
         raise ErrorNegocio("El monto debe ser mayor a 0.")
-    mov = Movimiento(fecha=fecha, monto=monto, descripcion=f"Pago tarjeta {tarjeta.nombre}", tipo="pago_tarjeta",
-                     cuenta_id=cuenta.id, tarjeta_id=tarjeta.id, mes=mes)
+    if tipo_pago not in TIPOS_PAGO:
+        raise ErrorNegocio("Elige qué estás pagando: monto de facturación o pago anticipado de compras.")
+    etiqueta = "facturación" if tipo_pago == "facturacion" else "anticipado"
+    mov = Movimiento(fecha=fecha, monto=monto, descripcion=f"Pago {etiqueta} tarjeta {tarjeta.nombre}", tipo="pago_tarjeta",
+                     cuenta_id=cuenta.id, tarjeta_id=tarjeta.id, mes=mes, tipo_pago=tipo_pago)
     db.session.add(mov)
     db.session.commit()
     return mov
@@ -280,7 +313,8 @@ def cargos_y_pagos(tarjeta: TarjetaCredito, hoy: date):
         periodos = calc.periodos_por_cierre(tarjeta.dia_cierre, min(c[0] for c in cargos), hoy)
         cargos = [c for c in cargos if next(p.hasta for p in periodos if p.hasta >= c[0]) >= hoy]
     pagos: list[calc.Hecho] = [(m.fecha, m.id, m.monto)
-                               for m in Movimiento.query.filter_by(tarjeta_id=tarjeta.id, tipo="pago_tarjeta").all()]
+                               for m in Movimiento.query.filter_by(tarjeta_id=tarjeta.id, tipo="pago_tarjeta").all()
+                               if m.tipo_pago != "facturacion"]
     return cargos, pagos
 
 
@@ -297,6 +331,9 @@ def tarjetas_del_mes(mes: str, hoy: date) -> TarjetasDelMes:
         resultado.por_pagar += a.por_pagar
         resultado.pagado += a.gastado
         resultado.liberado += a.liberado
+        # el pago de facturación es plata que sale en el mes que afecta: baja el disponible
+        resultado.pagado += sum(m.monto for m in Movimiento.query.filter_by(
+            tarjeta_id=tarjeta.id, tipo="pago_tarjeta", tipo_pago="facturacion").all() if m.mes_asignado == mes)
     return resultado
 
 

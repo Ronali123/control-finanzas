@@ -28,6 +28,7 @@ COLUMNAS_NUEVAS = {
         "compra_tarjeta_id": "INTEGER REFERENCES compra_tarjeta (id)",
         "estado_cuenta_id": "INTEGER REFERENCES estado_cuenta_tarjeta (id)",
         "mes": "VARCHAR(7)",
+        "tipo_pago": "VARCHAR(12)",
     },
 }
 

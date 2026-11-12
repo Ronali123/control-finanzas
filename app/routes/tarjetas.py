@@ -61,11 +61,15 @@ def pagar(tarjeta_id: int):
             raise ErrorValidacion("Fecha de pago: no puede ser futura.")
         mes_pago = v.mes(f.get("mes"), fechas.mes_clave(fecha_pago))
         antes = tarjetas.tarjetas_del_mes(mes_pago, hoy())
-        mov = tarjetas.registrar_pago(tarjeta, cuenta, v.monto(f.get("monto"), "Monto"), fecha_pago, mes_pago)
+        tipo_pago = f.get("tipo_pago") or "anticipado"
+        mov = tarjetas.registrar_pago(tarjeta, cuenta, v.monto(f.get("monto"), "Monto"), fecha_pago, mes_pago, tipo_pago)
         despues = tarjetas.tarjetas_del_mes(mes_pago, hoy())
         flash(f"Pago de {clp(mov.monto)} registrado desde {cuenta.nombre}.", "ok")
-        for aviso in tarjetas.explicar_pago(antes, despues):
-            flash(aviso, "info")
+        if tipo_pago == "facturacion":
+            flash("Es el monto de tu facturación: sale de tu disponible de este mes y limpia la lista de caducados.", "info")
+        else:
+            for aviso in tarjetas.explicar_pago(antes, despues):
+                flash(aviso, "info")
     except (ErrorValidacion, ErrorNegocio) as error:
         flash(str(error), "error")
     return _volver(tarjeta_id)

@@ -413,3 +413,45 @@ def test_la_pestana_avisa_del_estado_anterior(client, tarjeta, base):
     comprar(tarjeta, base, 100_000, fecha=date(2026, 9, 10))
     html = client.get("/tarjetas/").get_data(as_text=True)                     # hoy 17/10: el ciclo anterior cerró el 20/9 y la compra es de antes
     assert "estado de cuenta anterior" in html and "$100.000" in html
+
+
+# --- tipo de pago: facturación vs. pago anticipado -------------------------------------------------------
+
+def test_el_pago_de_facturacion_no_cubre_compras_registradas_y_baja_el_disponible(tarjeta, base):
+    comprar(tarjeta, base, 100_000, fecha=date(2026, 10, 10))
+    antes = tarjetas.tarjetas_del_mes("2026-10", HOY)
+    tarjetas.registrar_pago(tarjeta, base["principal"], 80_000, HOY, tipo_pago="facturacion")
+    despues = tarjetas.tarjetas_del_mes("2026-10", HOY)
+    assert despues.por_pagar == antes.por_pagar == 100_000          # la compra sigue por pagar
+    assert despues.pagado - antes.pagado == 80_000                   # y la plata que salió pesa en el mes
+
+
+def test_el_pago_anticipado_sigue_cubriendo_compras(tarjeta, base):
+    comprar(tarjeta, base, 100_000, fecha=date(2026, 10, 10))
+    tarjetas.registrar_pago(tarjeta, base["principal"], 100_000, HOY, tipo_pago="anticipado")
+    r = resumen(tarjeta, HOY)
+    assert (r.pagado, r.por_pagar) == (100_000, 0)
+
+
+def test_tipo_de_pago_invalido_se_rechaza(tarjeta, base):
+    with pytest.raises(tarjetas.ErrorNegocio):
+        tarjetas.registrar_pago(tarjeta, base["principal"], 1_000, HOY, tipo_pago="otro")
+
+
+def test_el_pago_de_facturacion_limpia_los_caducados(tarjeta, base):
+    comprar(tarjeta, base, 100_000, fecha=date(2026, 10, 10))                  # cierra el 20/10
+    r = resumen(tarjeta, date(2026, 10, 23))
+    assert [f.pendiente for f in r.caducados] == [100_000] and r.estado_anterior == 100_000
+    tarjetas.registrar_pago(tarjeta, base["principal"], 100_000, date(2026, 10, 24), tipo_pago="facturacion")
+    r = resumen(tarjeta, date(2026, 10, 24))
+    assert r.caducados == [] and r.estado_anterior == 0
+    assert Movimiento.query.filter_by(tipo="gasto").count() == 1               # el gasto sigue registrado en su categoría
+
+
+def test_ruta_pagar_con_tipo_de_pago(client, tarjeta, base):
+    r = client.post(f"/tarjetas/{tarjeta.id}/pagar", data={"monto": "50.000", "cuenta_id": base["principal"].id,
+                                                           "fecha": "2026-10-17", "tipo_pago": "facturacion"}, follow_redirects=True)
+    assert "limpia la lista de caducados" in r.get_data(as_text=True)
+    assert Movimiento.query.filter_by(tipo="pago_tarjeta").one().tipo_pago == "facturacion"
+    html = client.get(f"/tarjetas/?t={tarjeta.id}").get_data(as_text=True)
+    assert "¿Qué estás pagando?" in html and "Facturación" in html

@@ -74,6 +74,8 @@ class Movimiento(db.Model):
     ingreso_programado_id = db.Column(db.Integer, db.ForeignKey("ingreso_programado.id"))
     notas = db.Column(db.Text)
     etiquetas = db.Column(db.String(200))
+    # solo en pago_tarjeta: "facturacion" (monto del estado de cuenta) o "anticipado" (compras ya registradas); vacío = anticipado
+    tipo_pago = db.Column(db.String(12))
     # mes al que pertenece el movimiento ('YYYY-MM'); por defecto el de su fecha, pero puede ser otro
     # (p. ej. el sueldo del 25/10 que paga noviembre)
     mes = db.Column(db.String(7), index=True)

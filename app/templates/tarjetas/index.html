@@ -23,9 +23,19 @@
       ({% if r.dias_para_cierre > 0 %}en {{ r.dias_para_cierre }} día{{ '' if r.dias_para_cierre == 1 else 's' }}{% else %}hoy{% endif %})</p>
   {% endif %}
 
-  {% if r.estado_anterior %}
+  {% if r.caducados %}
     <div class="aviso info">Del estado de cuenta anterior (cerró el {{ r.cierre_anterior|fecha_corta }}) aún no pagas
       <strong>{{ r.estado_anterior|clp }}</strong> de lo comprado al contado. Págalo para no pagar intereses.</div>
+    <div class="plan-pago">
+      <h3>Caducados <small class="sub">(ya van en tu estado de cuenta; se limpian al registrar el pago de facturación)</small></h3>
+      <div class="tabla-scroll"><table class="tabla">
+        <thead><tr><th>Fecha</th><th>Detalle</th><th class="num">Monto</th><th>Estado</th></tr></thead>
+        <tbody>{% for f in r.caducados %}
+          <tr><td>{{ f.compra.fecha|dia_mes }}</td>
+            <td>{{ f.compra.categoria.icono ~ ' ' if f.compra.categoria }}{{ f.compra.descripcion }}</td>
+            <td class="num">{{ f.pendiente|clp }}</td><td><span class="etiqueta-estado vencido">Caducado</span></td></tr>
+        {% endfor %}</tbody></table></div>
+    </div>
   {% endif %}
 
   {# --- cupo: se edita directamente --- #}
@@ -118,6 +128,10 @@
   <h3>Pagar la tarjeta</h3>
   <form method="post" action="{{ url_for('tarjetas.pagar', tarjeta_id=t.id) }}" class="rejilla-form" data-pago
         data-pendiente="{{ r.por_pagar }}" data-total="{{ cupo.utilizado_estimado }}">
+    <fieldset class="campo ancho"><legend class="etiqueta">¿Qué estás pagando? *</legend>
+      <label><input type="radio" name="tipo_pago" value="facturacion"> Monto de facturación <small class="sub">(lo de tu estado de cuenta: baja tu disponible)</small></label><br>
+      <label><input type="radio" name="tipo_pago" value="anticipado" checked> Pago anticipado de compras <small class="sub">(compras ya registradas, antes del cierre: tu disponible no cambia)</small></label>
+    </fieldset>
     <label class="campo"><span class="etiqueta">Monto *</span><input type="text" inputmode="numeric" data-miles name="monto" data-monto required></label>
     <label class="campo"><span class="etiqueta">Pagar desde *</span>
       <select name="cuenta_id" required>{% for c in cuentas %}<option value="{{ c.id }}" {{ 'selected' if principal and c.id == principal.id }}>{{ c.nombre }}</option>{% endfor %}</select></label>
@@ -129,6 +143,15 @@
       <button class="btn primario">Pagar</button>
     </div>
   </form>
+  {% if r.pagos %}
+  <h3>Pagos de la tarjeta</h3>
+  <div class="tabla-scroll"><table class="tabla">
+    <thead><tr><th>Fecha</th><th>Tipo</th><th>Desde</th><th class="num">Monto</th></tr></thead>
+    <tbody>{% for m in r.pagos %}
+      <tr><td>{{ m.fecha|dia_mes }}</td><td>{{ 'Facturación' if m.tipo_pago == 'facturacion' else 'Anticipado' }}</td>
+        <td>{{ m.cuenta.nombre if m.cuenta }}</td><td class="num">{{ m.monto|clp }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {% endif %}
   {% endif %}
 </section>
 {% else %}
