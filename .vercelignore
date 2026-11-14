@@ -1,0 +1,11 @@
+data/
+tests/
+.venv/
+instance/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env*
+seed.py
+iniciar.bat
+traspasar_a_supabase.py
