@@ -1,10 +1,11 @@
 {% extends 'base.html' %}
+{% from '_macros.html' import ico_btn %}
 {% block titulo %}Historial · {{ gasto.nombre }}{% endblock %}
 
 {% block contenido %}
 <div class="encabezado-pagina con-acciones">
   <h1>{{ gasto.nombre }}</h1>
-  <a class="btn secundario" href="{{ url_for('programados.lista') }}">Volver</a>
+  <a class="btn secundario con-ico" href="{{ url_for('programados.lista') }}" title="Volver" aria-label="Volver">{{ ico_btn('volver', 'Volver') }}</a>
 </div>
 
 <section class="panel">

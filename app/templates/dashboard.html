@@ -1,14 +1,14 @@
 {% extends 'base.html' %}
-{% from '_macros.html' import monto, icono %}
+{% from '_macros.html' import monto, icono, ico_btn %}
 {% block titulo %}Dashboard{% endblock %}
 
 {% block contenido %}
 <div class="encabezado-pagina">
   <div class="selector-mes">
-    <a class="btn secundario chico" href="{{ url_for('dashboard.index', mes=mes_anterior) }}" aria-label="Mes anterior">◀</a>
+    <a class="btn secundario chico con-ico" href="{{ url_for('dashboard.index', mes=mes_anterior) }}" aria-label="Mes anterior" title="Mes anterior">{{ icono('izq') }}</a>
     <h1>{{ mes|mes_nombre }}</h1>
-    <a class="btn secundario chico" href="{{ url_for('dashboard.index', mes=mes_siguiente) }}" aria-label="Mes siguiente">▶</a>
-    {% if mes != mes_activo %}<a class="btn chico" href="{{ url_for('dashboard.index') }}">Volver a {{ mes_activo|mes_nombre }}</a>{% endif %}
+    <a class="btn secundario chico con-ico" href="{{ url_for('dashboard.index', mes=mes_siguiente) }}" aria-label="Mes siguiente" title="Mes siguiente">{{ icono('der') }}</a>
+    {% if mes != mes_activo %}<a class="btn chico con-ico" href="{{ url_for('dashboard.index') }}" title="Volver a {{ mes_activo|mes_nombre }}" aria-label="Volver a {{ mes_activo|mes_nombre }}">{{ ico_btn('hoy', 'Volver a ' ~ (mes_activo|mes_nombre)) }}</a>{% endif %}
   </div>
   <p class="sub">Hoy es {{ hoy|fecha_corta }} · próximo ingreso el {{ e.proximo_ingreso|fecha_corta }}
     {% if mes != mes_activo %}· <strong>estás viendo {{ 'un mes pasado' if mes < mes_activo else 'un mes futuro' }}</strong>{% endif %}</p>
@@ -108,12 +108,12 @@
     <span class="kpi-titulo">Sin ahorro este mes</span>
     <strong>{{ e.ahorro_planificado|clp }}</strong>
     <small>Los {{ ahorro_mensual|clp }} planificados volvieron a tu disponible.
-      <form method="post" action="{{ url_for('ahorro.deshacer', mes=mes) }}" class="en-linea"><button class="btn chico secundario">Volver a planificar</button></form></small>
+      <form method="post" action="{{ url_for('ahorro.deshacer', mes=mes) }}" class="en-linea"><button class="btn chico secundario con-ico" title="Volver a planificar" aria-label="Volver a planificar">{{ ico_btn('deshacer', 'Volver a planificar') }}</button></form></small>
   {% elif ahorro_guardado %}
     <span class="kpi-titulo">🔒 Ahorro guardado</span>
     <strong>{{ e.ahorro_planificado|clp }}</strong>
     <small>Enviado a {{ ahorro_guardado.movimiento.cuenta_destino.nombre }} el {{ ahorro_guardado.movimiento.fecha|fecha_corta }}{% if ahorro_guardado.monto != ahorro_mensual %} (planificado {{ ahorro_mensual|clp }}){% endif %}
-      <form method="post" action="{{ url_for('ahorro.deshacer', mes=mes) }}" class="en-linea"><button class="btn chico secundario">Deshacer</button></form></small>
+      <form method="post" action="{{ url_for('ahorro.deshacer', mes=mes) }}" class="en-linea"><button class="btn chico secundario con-ico" title="Deshacer" aria-label="Deshacer">{{ ico_btn('deshacer', 'Deshacer') }}</button></form></small>
   {% else %}
     <span class="kpi-titulo">− Ahorro planificado</span>
     <strong>{{ e.ahorro_planificado|clp }}</strong>
@@ -135,7 +135,7 @@
     </details>
     {% endif %}
     {% if e.ahorro_planificado %}
-    <form method="post" action="{{ url_for('ahorro.omitir', mes=mes) }}" class="en-linea"><button class="btn chico secundario">No ahorrar este mes</button></form>
+    <form method="post" action="{{ url_for('ahorro.omitir', mes=mes) }}" class="en-linea"><button class="btn chico secundario con-ico" title="No ahorrar este mes" aria-label="No ahorrar este mes">{{ ico_btn('prohibido', 'No ahorrar este mes') }}</button></form>
     {% endif %}
   {% endif %}
   </article>

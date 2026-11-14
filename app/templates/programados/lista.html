@@ -1,14 +1,14 @@
 {% extends 'base.html' %}
-{% from '_macros.html' import monto, boton_icono_post, enlace_icono, icono %}
+{% from '_macros.html' import monto, boton_icono_post, enlace_icono, icono, ico_btn %}
 {% block titulo %}Gastos programados{% endblock %}
 
 {% block contenido %}
 <div class="encabezado-pagina con-acciones">
   <h1>Gastos programados</h1>
-  <a class="btn primario" href="{{ url_for('programados.nuevo') }}" data-modal>+ Agregar gasto</a>
+  <a class="btn primario con-ico" href="{{ url_for('programados.nuevo') }}" data-modal title="Agregar gasto" aria-label="Agregar gasto">{{ ico_btn('mas', 'Agregar gasto') }}</a>
   <form method="get" class="en-linea">
-    <a class="btn secundario chico" href="{{ url_for('programados.lista', mes=mes_ant) }}" aria-label="Mes anterior">◀</a>
-    <a class="btn secundario chico" href="{{ url_for('programados.lista', mes=mes_sig) }}" aria-label="Mes siguiente">▶</a>
+    <a class="btn secundario chico con-ico" href="{{ url_for('programados.lista', mes=mes_ant) }}" aria-label="Mes anterior" title="Mes anterior">{{ icono('izq') }}</a>
+    <a class="btn secundario chico con-ico" href="{{ url_for('programados.lista', mes=mes_sig) }}" aria-label="Mes siguiente" title="Mes siguiente">{{ icono('der') }}</a>
     <label class="campo en-linea"><span class="etiqueta">Mes</span>
     <input type="month" name="mes" value="{{ mes }}" onchange="this.form.submit()"></label></form>
 </div>
@@ -25,22 +25,22 @@
   </p>
   {% if instancias %}
   <div class="tabla-scroll">
-  <table class="tabla">
+  <table class="tabla apilada">
     <thead><tr><th>Gasto</th><th>Vence</th><th class="num">Estimado</th><th class="num">Real</th><th>Estado</th><th></th></tr></thead>
     <tbody>
     {% for i in instancias %}
       {% set gp = i.gasto_programado %}
       <tr>
-        <td>{% if gp.categoria %}{{ gp.categoria.icono }} {% endif %}{{ gp.nombre }}
+        <td class="o-1">{% if gp.categoria %}{{ gp.categoria.icono }} {% endif %}{{ gp.nombre }}
           {% if gp.credito %}<small class="sub">· cuota {{ gp.credito.cuotas_pagadas + (0 if i.estado == 'pagado' else 1) }} de {{ gp.credito.cuotas_total }}</small>{% endif %}
           {% if gp.tipo == 'variable_recurrente' %}<small class="sub">· variable</small>{% endif %}</td>
-        <td>{{ i.fecha_vencimiento|dia_mes }}{% if i.estado == 'pendiente' and i.fecha_vencimiento < hoy %} <span class="etiqueta-estado vencido">vencido</span>{% endif %}</td>
-        <td class="num">{{ i.monto_estimado|clp }}{% if gp.tipo == 'variable_recurrente' and i.estado == 'pendiente' %}<br><small class="sub">promedio</small>{% endif %}</td>
-        <td class="num">{% if i.monto_real is not none %}{{ i.monto_real|clp }}
+        <td class="o-3 ap-fila" data-etq="Vence">{{ i.fecha_vencimiento|dia_mes }}{% if i.estado == 'pendiente' and i.fecha_vencimiento < hoy %} <span class="etiqueta-estado vencido">vencido</span>{% endif %}</td>
+        <td class="num o-4 ap-fila" data-etq="Estimado">{{ i.monto_estimado|clp }}{% if gp.tipo == 'variable_recurrente' and i.estado == 'pendiente' %}<br><small class="sub">promedio</small>{% endif %}</td>
+        <td class="num o-5 ap-fila" data-etq="Real">{% if i.monto_real is not none %}{{ i.monto_real|clp }}
           {% if i.diferencia %}<br><small class="{{ 'neg' if i.diferencia > 0 else 'pos' }}">{{ '+' if i.diferencia > 0 }}{{ i.diferencia|clp }} vs. estimado</small>{% endif %}
           {% else %}—{% endif %}</td>
-        <td><span class="etiqueta-estado {{ i.estado }}">{{ 'Pagado' if i.estado == 'pagado' else 'Pendiente' }}</span></td>
-        <td class="acciones-fila">
+        <td class="o-2"><span class="etiqueta-estado {{ i.estado }}">{{ 'Pagado' if i.estado == 'pagado' else 'Pendiente' }}</span></td>
+        <td class="acciones-fila o-6">
           {% if i.estado == 'pendiente' %}
             <button type="button" class="btn-icono primario" data-pagar
                     data-url="{{ url_for('programados.pagar', id=i.id) }}" data-nombre="{{ gp.nombre }}"
@@ -67,18 +67,18 @@
     <strong>variable recurrente</strong> (luz, agua, gas) trae el promedio de tus últimos meses pagados. Al pagarlo, registras el monto real.</p>
   {% if gastos %}
   <div class="tabla-scroll">
-  <table class="tabla">
+  <table class="tabla apilada">
     <thead><tr><th>Nombre</th><th>Tipo</th><th>Categoría</th><th class="num">Monto</th><th>Día</th><th>Se paga desde</th><th></th></tr></thead>
     <tbody>
     {% for g in gastos %}
       <tr class="{{ 'inactivo' if not g.activo }}">
-        <td>{{ g.nombre }}{% if not g.activo %} <span class="etiqueta-estado">inactivo</span>{% endif %}</td>
-        <td>{{ 'Variable' if g.tipo == 'variable_recurrente' else 'Fijo' }}</td>
-        <td>{% if g.categoria %}{{ g.categoria.icono }} {{ g.categoria.nombre }}{% endif %}</td>
-        <td class="num">{{ g.monto|clp }}{% if g.tipo == 'variable_recurrente' %}<br><small class="sub">estimado inicial</small>{% endif %}{% if g.credito and g.credito.moneda == 'UF' %}<br><small class="sub">{{ g.credito.cuota|uf_texto }} UF</small>{% endif %}</td>
-        <td>{{ g.dia_vencimiento }}</td>
-        <td>{{ ('💳 ' ~ g.tarjeta.nombre) if g.tarjeta else (g.cuenta.nombre if g.cuenta else '—') }}</td>
-        <td class="acciones-fila">
+        <td class="o-1">{{ g.nombre }}{% if not g.activo %} <span class="etiqueta-estado">inactivo</span>{% endif %}</td>
+        <td class="o-4 ap-fila" data-etq="Tipo">{{ 'Variable' if g.tipo == 'variable_recurrente' else 'Fijo' }}</td>
+        <td class="o-3 ap-fila" data-etq="Categoría">{% if g.categoria %}{{ g.categoria.icono }} {{ g.categoria.nombre }}{% endif %}</td>
+        <td class="num o-2">{{ g.monto|clp }}{% if g.tipo == 'variable_recurrente' %}<br><small class="sub">estimado inicial</small>{% endif %}{% if g.credito and g.credito.moneda == 'UF' %}<br><small class="sub">{{ g.credito.cuota|uf_texto }} UF</small>{% endif %}</td>
+        <td class="o-5 ap-fila" data-etq="Día">{{ g.dia_vencimiento }}</td>
+        <td class="o-6 ap-fila" data-etq="Se paga desde">{{ ('💳 ' ~ g.tarjeta.nombre) if g.tarjeta else (g.cuenta.nombre if g.cuenta else '—') }}</td>
+        <td class="acciones-fila o-7">
           {% if g.credito %}
             {{ enlace_icono(url_for('configuracion.seccion', clave='creditos', editar=g.credito.id), 'ir', 'Ver el crédito') }}
           {% else %}

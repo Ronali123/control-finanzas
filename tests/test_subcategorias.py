@@ -84,9 +84,9 @@ def test_los_enlaces_de_editar_abren_en_ventana_y_las_paginas_de_edicion_se_marc
 
 def test_agregar_es_un_boton_arriba_que_abre_el_formulario_en_ventana(client, base):
     html = client.get("/configuracion/categorias").get_data(as_text=True)
-    assert "+ Agregar" in html and "nueva=1" in html and 'name="nombre"' not in html.split("<main")[1].split("</main>")[0]
+    assert 'aria-label="Agregar"' in html and "nueva=1" in html and 'name="nombre"' not in html.split("<main")[1].split("</main>")[0]
     assert 'name="nombre"' in client.get("/configuracion/categorias?nueva=1").get_data(as_text=True)
-    assert "+ Agregar gasto" in client.get("/programados/").get_data(as_text=True)
+    assert 'aria-label="Agregar gasto"' in client.get("/programados/").get_data(as_text=True)
     assert "Agregar gasto programado" in client.get("/programados/nuevo").get_data(as_text=True)
 
 

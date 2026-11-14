@@ -11,6 +11,18 @@
   var clp = function (n) { return '$' + formato.format(n); };
   var hayPresupuesto = datos.some(function (d) { return d.presupuesto > 0; });
   var grafico = null;
+  var movil = function () { return window.innerWidth < 600; };
+
+  // en el celular los nombres largos se parten en varias líneas para que no se corten
+  function partir(texto, ancho) {
+    var lineas = [], actual = '';
+    texto.split(' ').forEach(function (palabra) {
+      if (actual && (actual + ' ' + palabra).length > ancho) { lineas.push(actual); actual = palabra; }
+      else actual = actual ? actual + ' ' + palabra : palabra;
+    });
+    if (actual) lineas.push(actual);
+    return lineas;
+  }
 
   function variable(nombre, defecto) {
     return getComputedStyle(document.documentElement).getPropertyValue(nombre).trim() || defecto;
@@ -45,14 +57,14 @@
     ];
     grafico = new Chart(lienzo, {
       type: 'bar',
-      data: { labels: datos.map(function (d) { return d.icono + ' ' + d.nombre; }), datasets: datasets },
+      data: { labels: datos.map(function (d) { var t = d.icono + ' ' + d.nombre; return movil() ? partir(t, 15) : t; }), datasets: datasets },
       options: {
         indexAxis: 'y', responsive: true, maintainAspectRatio: false, animation: false,
-        layout: { padding: { right: 90 } },
+        layout: { padding: { right: movil() ? 70 : 90 } },
         scales: {
           x: { beginAtZero: true, grid: { color: borde }, border: { display: false },
                ticks: { color: suave, callback: function (v) { return clp(v); }, maxTicksLimit: 5 } },
-          y: { grid: { display: false }, border: { color: borde }, ticks: { color: variable('--texto', '#18212d'), font: { size: 13 } } }
+          y: { grid: { display: false }, border: { color: borde }, ticks: { color: variable('--texto', '#18212d'), font: { size: movil() ? 11 : 13 } } }
         },
         plugins: {
           legend: { display: hayPresupuesto, position: 'top', align: 'end', labels: { color: suave, boxWidth: 12, boxHeight: 12 } },
@@ -77,6 +89,9 @@
     });
   }
 
+  // más alto por barra en el celular (los nombres ocupan 2 líneas)
+  var caja = lienzo.parentElement;
+  if (movil() && caja) caja.style.height = (70 + datos.length * 46) + 'px';
   dibujar();
   var tema = document.getElementById('alternar-tema');
   if (tema) tema.addEventListener('click', function () { setTimeout(dibujar, 60); });

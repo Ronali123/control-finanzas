@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from '_macros.html' import campo, boton_icono_post, enlace_icono %}
+{% from '_macros.html' import campo, boton_icono_post, enlace_icono, ico_btn %}
 {% block titulo %}Configuración · {{ s.titulo }}{% endblock %}
 
 {% block atributos_cuerpo %}{{ 'data-edicion' if mostrar_formulario and not s.solo_formulario }}{% endblock %}
@@ -17,7 +17,7 @@
 <section class="panel">
   <div class="encabezado-panel no-modal">
     <h2>{{ s.titulo }}</h2>
-    {% if not s.solo_formulario %}<a class="btn primario" href="{{ url_for('configuracion.seccion', clave=s.clave, nueva=1) }}" data-modal>+ Agregar</a>{% endif %}
+    {% if not s.solo_formulario %}<a class="btn primario con-ico" href="{{ url_for('configuracion.seccion', clave=s.clave, nueva=1) }}" data-modal title="Agregar" aria-label="Agregar">{{ ico_btn('mas', 'Agregar') }}</a>{% endif %}
   </div>
   {% if s.ayuda %}<p class="ayuda no-modal">{{ s.ayuda }}</p>{% endif %}
 
@@ -33,7 +33,7 @@
             {% if celda is string %}<td>{{ celda }}</td>{% else %}<td class="{{ celda[1] }}">{{ celda[0] }}</td>{% endif %}
           {% endfor %}
           <td class="acciones-fila">
-            {% if f.sub_de %}<a class="btn chico secundario" href="{{ url_for('configuracion.seccion', clave=s.clave, padre=f.sub_de) }}" data-modal>+ Subcategoría</a>{% endif %}
+            {% if f.sub_de %}<a class="btn chico secundario con-ico" href="{{ url_for('configuracion.seccion', clave=s.clave, padre=f.sub_de) }}" data-modal title="Agregar subcategoría" aria-label="Agregar subcategoría">{{ ico_btn('mas', 'Subcategoría') }}</a>{% endif %}
             {{ enlace_icono(url_for('configuracion.seccion', clave=s.clave, editar=f.id), 'editar', 'Editar') }}
             {% if f.activo %}
               {{ boton_icono_post(url_for('configuracion.eliminar', clave=s.clave, id=f.id), 'eliminar', 'Eliminar', 'peligro',

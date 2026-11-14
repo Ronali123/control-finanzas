@@ -1,11 +1,11 @@
 {% extends 'base.html' %}
-{% from '_macros.html' import boton_icono_post %}
+{% from '_macros.html' import boton_icono_post, ico_btn %}
 {% block titulo %}Tarjetas{% endblock %}
 
 {% block contenido %}
 <div class="encabezado-pagina con-acciones">
   <h1>Tarjetas de crédito</h1>
-  <a class="btn secundario" href="{{ url_for('configuracion.seccion', clave='tarjetas') }}">Agregar o editar tarjetas</a>
+  <a class="btn secundario con-ico" href="{{ url_for('configuracion.seccion', clave='tarjetas') }}" title="Agregar o editar tarjetas" aria-label="Agregar o editar tarjetas">{{ ico_btn('ajustes', 'Agregar o editar tarjetas') }}</a>
 </div>
 
 {% if elegida %}
@@ -47,7 +47,7 @@
       <input type="text" inputmode="numeric" data-miles name="cupo_utilizado" value="{{ cupo.utilizado_estimado|miles }}" required></label>
     <div class="campo"><span class="etiqueta">Cupo disponible</span>
       <strong class="{{ 'neg' if cupo.disponible_estimado < 0 }}">{{ cupo.disponible_estimado|clp }}</strong></div>
-    <button class="btn secundario chico">Guardar cupo</button>
+    <button class="btn secundario chico con-ico" title="Guardar cupo" aria-label="Guardar cupo">{{ ico_btn('guardar', 'Guardar cupo') }}</button>
   </form>
   {% if cupo.total %}
     {% set uso = [100, [0, (cupo.utilizado_estimado * 100 // cupo.total)]|max]|min %}
@@ -129,8 +129,10 @@
   <form method="post" action="{{ url_for('tarjetas.pagar', tarjeta_id=t.id) }}" class="rejilla-form" data-pago
         data-pendiente="{{ r.por_pagar }}" data-total="{{ cupo.utilizado_estimado }}">
     <fieldset class="campo ancho"><legend class="etiqueta">¿Qué estás pagando? *</legend>
-      <label><input type="radio" name="tipo_pago" value="facturacion"> Monto de facturación <small class="sub">(lo de tu estado de cuenta: baja tu disponible)</small></label><br>
-      <label><input type="radio" name="tipo_pago" value="anticipado" checked> Pago anticipado de compras <small class="sub">(compras ya registradas, antes del cierre: tu disponible no cambia)</small></label>
+      <label class="opcion-pago"><input type="radio" name="tipo_pago" value="facturacion"><span><strong>Monto de facturación</strong>
+        <small class="sub">Lo de tu estado de cuenta. Baja tu disponible.</small></span></label>
+      <label class="opcion-pago"><input type="radio" name="tipo_pago" value="anticipado" checked><span><strong>Pago anticipado de compras</strong>
+        <small class="sub">Compras ya registradas, antes del cierre. Tu disponible no cambia.</small></span></label>
     </fieldset>
     <label class="campo"><span class="etiqueta">Monto *</span><input type="text" inputmode="numeric" data-miles name="monto" data-monto required></label>
     <label class="campo"><span class="etiqueta">Pagar desde *</span>

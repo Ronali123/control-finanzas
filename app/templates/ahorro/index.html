@@ -1,11 +1,11 @@
 {% extends 'base.html' %}
-{% from '_macros.html' import monto, boton_icono_post %}
+{% from '_macros.html' import monto, boton_icono_post, ico_btn %}
 {% block titulo %}Ahorro{% endblock %}
 
 {% block contenido %}
 <div class="encabezado-pagina con-acciones">
   <h1>Ahorro</h1>
-  <a class="btn secundario" href="{{ url_for('configuracion.seccion', clave='cuentas') }}">Agregar o editar cuentas</a>
+  <a class="btn secundario con-ico" href="{{ url_for('configuracion.seccion', clave='cuentas') }}" title="Agregar o editar cuentas" aria-label="Agregar o editar cuentas">{{ ico_btn('ajustes', 'Agregar o editar cuentas') }}</a>
 </div>
 
 {% if elegida %}
@@ -22,7 +22,7 @@
 <section class="panel">
   <h2>{{ c.nombre }}{% if c.banco %} <span class="sub">· {{ c.banco }}</span>{% endif %}</h2>
   <p class="cifra">{{ monto(saldos[c.id]) }}</p>
-  <p><a class="btn secundario chico" href="{{ url_for('ahorro.index', c=c.id, accion='recibir') }}#mover">+ Ingreso directo a esta cuenta</a></p>
+  <p><a class="btn secundario chico con-ico" href="{{ url_for('ahorro.index', c=c.id, accion='recibir') }}#mover" title="Ingreso directo a esta cuenta" aria-label="Ingreso directo a esta cuenta">{{ ico_btn('mas', 'Ingreso directo a esta cuenta') }}</a></p>
 
   <h3 id="mover">Mover dinero</h3>
   <form method="post" action="{{ url_for('ahorro.movimiento', cuenta_id=c.id) }}" class="rejilla-form">

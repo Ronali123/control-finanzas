@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% from '_macros.html' import ico_btn %}
 {% block titulo %}Configuración · Respaldos{% endblock %}
 
 {% block contenido %}
@@ -25,7 +26,7 @@
         <td>{{ 'Automático' if r.automatico else 'Manual' }}</td>
         <td>{{ r.fecha.strftime('%d/%m/%Y %H:%M') }}</td>
         <td class="num">{{ (r.tamano / 1024)|round|int }} KB</td>
-        <td class="acciones-fila"><a class="btn chico secundario" href="{{ url_for('respaldos.descargar', nombre=r.nombre) }}">Descargar</a></td>
+        <td class="acciones-fila"><a class="btn chico secundario con-ico" href="{{ url_for('respaldos.descargar', nombre=r.nombre) }}" title="Descargar" aria-label="Descargar">{{ ico_btn('descargar', 'Descargar') }}</a></td>
       </tr>
     {% endfor %}
     </tbody>

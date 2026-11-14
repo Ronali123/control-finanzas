@@ -1,13 +1,13 @@
 {% extends 'base.html' %}
-{% from '_macros.html' import monto %}
+{% from '_macros.html' import monto, icono, ico_btn %}
 {% block titulo %}Presupuesto{% endblock %}
 
 {% block contenido %}
 <div class="encabezado-pagina con-acciones">
   <h1>Presupuesto</h1>
   <form method="get" class="en-linea">
-    <a class="btn secundario chico" href="{{ url_for('presupuesto.index', mes=mes_ant) }}" aria-label="Mes anterior">◀</a>
-    <a class="btn secundario chico" href="{{ url_for('presupuesto.index', mes=mes_sig) }}" aria-label="Mes siguiente">▶</a>
+    <a class="btn secundario chico con-ico" href="{{ url_for('presupuesto.index', mes=mes_ant) }}" aria-label="Mes anterior" title="Mes anterior">{{ icono('izq') }}</a>
+    <a class="btn secundario chico con-ico" href="{{ url_for('presupuesto.index', mes=mes_sig) }}" aria-label="Mes siguiente" title="Mes siguiente">{{ icono('der') }}</a>
     <label class="campo en-linea"><span class="etiqueta">Mes</span>
     <input type="month" name="mes" value="{{ mes }}" onchange="this.form.submit()"></label></form>
 </div>
@@ -32,29 +32,29 @@
 
   <div class="acciones-form">
     <form method="post" action="{{ url_for('presupuesto.copiar') }}"><input type="hidden" name="mes" value="{{ mes }}">
-      <button class="btn secundario" {{ 'disabled' if not hay_anterior }} title="Copia los montos del mes anterior a las categorías sin monto">Copiar mes anterior</button></form>
+      <button class="btn secundario con-ico" {{ 'disabled' if not hay_anterior }} title="Copiar mes anterior: copia los montos del mes anterior a las categorías sin monto" aria-label="Copiar mes anterior">{{ ico_btn('copiar', 'Copiar mes anterior') }}</button></form>
     <form method="post" action="{{ url_for('presupuesto.sugeridos') }}"><input type="hidden" name="mes" value="{{ mes }}">
-      <button class="btn secundario" title="Usa el presupuesto sugerido de cada categoría (Configuración → Categorías)">Usar sugeridos</button></form>
+      <button class="btn secundario con-ico" title="Usar sugeridos: usa el presupuesto sugerido de cada categoría (Configuración → Categorías)" aria-label="Usar sugeridos">{{ ico_btn('sugerir', 'Usar sugeridos') }}</button></form>
   </div>
 
   <form method="post" action="{{ url_for('presupuesto.guardar') }}" class="formulario">
     <input type="hidden" name="mes" value="{{ mes }}">
     <div class="tabla-scroll">
-    <table class="tabla">
+    <table class="tabla apilada">
       <thead><tr><th>Categoría</th><th class="num">Presupuesto</th><th class="num">Gastado</th><th>Avance</th><th class="num">Queda</th></tr></thead>
       <tbody>
       {% for f in filas %}
         <tr class="{{ 'inactivo' if not f.categoria.activa }}">
-          <td>{{ f.categoria.icono }} {{ f.categoria.nombre }}{% if not f.categoria.activa %} <span class="etiqueta-estado">archivada</span>{% endif %}
+          <td class="o-1">{{ f.categoria.icono }} {{ f.categoria.nombre }}{% if not f.categoria.activa %} <span class="etiqueta-estado">archivada</span>{% endif %}
             {% if not f.presupuesto and f.sugerido %}<br><small class="sub">sugerido {{ f.sugerido|clp }}</small>{% endif %}</td>
-          <td class="num"><input type="text" inputmode="numeric" data-miles name="monto_{{ f.categoria.id }}" value="{{ f.presupuesto|miles if f.presupuesto else '' }}"
+          <td class="num o-3 ap-fila" data-etq="Presupuesto"><input type="text" inputmode="numeric" data-miles name="monto_{{ f.categoria.id }}" value="{{ f.presupuesto|miles if f.presupuesto else '' }}"
                                  placeholder="$0" autocomplete="off" aria-label="Presupuesto de {{ f.categoria.nombre }}"></td>
-          <td class="num">{{ f.gastado|clp }}</td>
-          <td class="celda-avance">{% if f.presupuesto %}
+          <td class="num o-4 ap-fila" data-etq="Gastado">{{ f.gastado|clp }}</td>
+          <td class="celda-avance o-5 ap-ancho">{% if f.presupuesto %}
             <div class="barra-pres {{ f.color }}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ [f.pct, 100]|min }}"
                  aria-label="{{ f.categoria.nombre }}: {{ f.pct }}% del presupuesto"><i style="width: {{ [f.pct, 100]|min }}%"></i></div>
             <small class="sub">{{ f.pct }}%</small>{% else %}<small class="sub">sin presupuesto</small>{% endif %}</td>
-          <td class="num">{% if f.presupuesto %}{{ monto(f.restante) }}{% else %}—{% endif %}</td>
+          <td class="num o-2">{% if f.presupuesto %}{{ monto(f.restante) }}{% else %}—{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>

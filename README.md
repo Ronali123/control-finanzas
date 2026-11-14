@@ -45,6 +45,8 @@ python -m venv .venv                      # una sola vez
 | **Configuración** | Cuentas, categorías, tarjetas (nombre, banco y día de cierre), créditos, ingresos recurrentes y parámetros. |
 | **+ Gasto** (botón flotante) | Registro rápido: monto, categoría, cuenta o tarjeta (contado o cuotas); la fecha es hoy. |
 
+**En el celular** (≤ 760 px): menú lateral que se esconde (botón ☰), botones solo con ícono (el nombre queda en el título y para lectores de pantalla), objetivos táctiles de 44 px, filtros de Movimientos plegables y las tablas de Movimientos, Gastos programados y Presupuesto se muestran como tarjetas. El botón «+ Gasto» queda siempre visible, con espacio libre al final de cada página.
+
 Las acciones de cada registro (editar, eliminar, pagar, deshacer, reactivar) son **íconos** con su nombre al pasar el cursor y como etiqueta para lectores de pantalla.
 
 ## Gastos variables recurrentes y presupuesto
