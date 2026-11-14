@@ -265,7 +265,7 @@ class Tarjetas(Seccion):
     modelo = TarjetaCredito
 
     def filas(self):
-        tarjetas = sorted(TarjetaCredito.query.all(), key=lambda t: (not t.activa, t.nombre))
+        tarjetas = sorted(TarjetaCredito.query.all(), key=lambda t: (not t.activa, t.id))
         return [_fila(t.id, [t.nombre, t.banco or "", f"día {t.dia_cierre}" if t.dia_cierre else "—",
                              "Activa" if t.activa else "Archivada"], t.activa) for t in tarjetas]
 

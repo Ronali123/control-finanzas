@@ -26,7 +26,7 @@ def index():
     cuentas = Cuenta.query.filter_by(activa=True).all()
     por_categoria = consultas.gastos_del_mes(mes, fecha_hoy)
     resumenes_tarjetas = [tarjetas.resumen_tarjeta(t, fecha_hoy)
-                          for t in TarjetaCredito.query.filter_by(activa=True).order_by(TarjetaCredito.nombre).all()]
+                          for t in TarjetaCredito.query.filter_by(activa=True).order_by(TarjetaCredito.id).all()]
     cuentas_resumen = consultas.resumen_cuentas(cuentas)
     principal = next((c for c in cuentas if c.tipo == "principal"), None)
     return render_template(

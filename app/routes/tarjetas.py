@@ -26,7 +26,7 @@ def _cuenta_activa(valor, campo: str) -> Cuenta:
 
 @bp.route("/")
 def index():
-    activas = TarjetaCredito.query.filter_by(activa=True).order_by(TarjetaCredito.nombre).all()
+    activas = TarjetaCredito.query.filter_by(activa=True).order_by(TarjetaCredito.id).all()
     elegida = next((t for t in activas if str(t.id) == request.args.get("t")), activas[0] if activas else None)
     cuentas = Cuenta.query.filter_by(activa=True).all()
     saldos = saldos_de_cuentas()

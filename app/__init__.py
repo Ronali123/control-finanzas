@@ -86,7 +86,7 @@ def _registrar_contexto(app: Flask) -> None:
         categorias = sorted(Categoria.query.filter_by(tipo="gasto", activa=True).all(),
                             key=lambda c: (-usos.get(c.id, 0), c.nombre))
         principal = next((c for c in cuentas if c.tipo == "principal"), cuentas[0] if cuentas else None)
-        tarjetas_activas = TarjetaCredito.query.filter_by(activa=True).order_by(TarjetaCredito.nombre).all()
+        tarjetas_activas = TarjetaCredito.query.filter_by(activa=True).order_by(TarjetaCredito.id).all()
         return {
             "tarjetas_activas": tarjetas_activas, "cuentas_activas": cuentas, "categorias_rapido": categorias, "cuenta_principal": principal,
             "hoy": hoy(), "mes_actual": fechas.mes_clave(hoy()), "mes_activo": consultas.mes_activo(hoy()),
