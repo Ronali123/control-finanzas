@@ -4,6 +4,7 @@ from pathlib import Path
 
 from flask import Flask
 from sqlalchemy import func
+from sqlalchemy.pool import NullPool
 
 from .db import db
 
@@ -13,15 +14,36 @@ MESES_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "ago
             "septiembre", "octubre", "noviembre", "diciembre"]
 
 
+def url_de_base(url: str | None) -> str | None:
+    """Normaliza la URL de Postgres (Supabase la entrega como postgres:// o postgresql://) para usar el driver psycopg 3."""
+    if not url:
+        return None
+    for prefijo in ("postgres://", "postgresql://"):
+        if url.startswith(prefijo):
+            return "postgresql+psycopg://" + url[len(prefijo):]
+    return url
+
+
 def crear_app(config: dict | None = None) -> Flask:
     app = Flask(__name__)
-    (RAIZ / "data").mkdir(exist_ok=True)
+    url_nube = url_de_base(os.environ.get("DATABASE_URL"))
     app.config.update(
         SECRET_KEY=os.environ.get("SECRET_KEY", "finanzas-local-sin-login"),
-        SQLALCHEMY_DATABASE_URI="sqlite:///" + (RAIZ / "data" / "finanzas.db").as_posix(),
-        DB_ARCHIVO=str(RAIZ / "data" / "finanzas.db"),
         RESPALDOS_DIR=str(RAIZ / "data" / "respaldos"),
     )
+    if url_nube:
+        # En la nube (Supabase/Postgres): sin archivos locales. Cada visita abre y cierra su conexión (el pooler de Supabase
+        # las reparte), por eso no se mantiene un pool propio.
+        app.config.update(
+            SQLALCHEMY_DATABASE_URI=url_nube, DB_ARCHIVO=None,
+            SQLALCHEMY_ENGINE_OPTIONS={"poolclass": NullPool, "connect_args": {"prepare_threshold": None}},  # el pooler de Supabase no admite sentencias preparadas
+        )
+    else:
+        (RAIZ / "data").mkdir(exist_ok=True)
+        app.config.update(
+            SQLALCHEMY_DATABASE_URI="sqlite:///" + (RAIZ / "data" / "finanzas.db").as_posix(),
+            DB_ARCHIVO=str(RAIZ / "data" / "finanzas.db"),
+        )
     if config:
         app.config.update(config)
 
@@ -39,17 +61,17 @@ def crear_app(config: dict | None = None) -> Flask:
         db.create_all()
         from .migraciones import migrar
         migrar(db.engine)  # agrega columnas nuevas a bases creadas con versiones anteriores
-        if not app.config.get("TESTING"):
+        if not app.config.get("TESTING") and app.config.get("DB_ARCHIVO"):  # el respaldo en archivo solo existe con SQLite local
             _respaldo_diario(app)
     return app
 
 
 def _respaldo_diario(app: Flask) -> None:
     """Una copia automática por día de la base real. Si falla, la aplicación sigue funcionando."""
-    from datetime import datetime
+    from .reloj import ahora
     from .services import respaldos
     try:
-        respaldos.respaldo_diario(Path(app.config["DB_ARCHIVO"]), Path(app.config["RESPALDOS_DIR"]), datetime.now())
+        respaldos.respaldo_diario(Path(app.config["DB_ARCHIVO"]), Path(app.config["RESPALDOS_DIR"]), ahora())
     except Exception as error:  # noqa: BLE001  (un respaldo fallido no debe impedir usar la app)
         app.logger.warning("No se pudo crear el respaldo diario: %s", error)
 

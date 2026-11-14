@@ -105,7 +105,7 @@ def _por_categoria(filtros: list, extra: dict | None = None) -> list[dict]:
         db.session.query(Categoria.id, Categoria.nombre, Categoria.color, Categoria.icono, func.sum(Movimiento.monto))
         .join(Categoria, Categoria.id == Movimiento.categoria_id, isouter=True)
         .filter(Movimiento.tipo == "gasto", *filtros)
-        .group_by(Movimiento.categoria_id)
+        .group_by(Categoria.id, Categoria.nombre, Categoria.color, Categoria.icono)  # Postgres exige agrupar todo lo seleccionado
         .all()
     )
     datos = [

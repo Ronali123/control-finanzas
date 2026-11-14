@@ -12,8 +12,12 @@
 
 <section class="panel">
   <h2>Respaldos de la base de datos</h2>
+  {% if en_nube %}
+  <p class="ayuda">Tus datos están en la nube (Supabase), que guarda sus propios respaldos automáticos. Los ves y restauras en el panel de Supabase → Database → Backups.</p>
+  {% else %}
   <p class="ayuda">Cada día, al abrir la aplicación, se guarda una copia automática (se conservan las últimas 14). Aquí también puedes crear una cuando quieras.</p>
   <form method="post" action="{{ url_for('respaldos.crear') }}"><button class="btn primario">Respaldar ahora</button></form>
+  {% endif %}
 
   {% if respaldos %}
   <div class="tabla-scroll">
@@ -32,9 +36,9 @@
     </tbody>
   </table>
   </div>
-  {% else %}
+  {% elif not en_nube %}
     <p class="vacio">Aún no hay respaldos. Pulsa «Respaldar ahora».</p>
   {% endif %}
-  <p class="ayuda">Se guardan en <code>{{ carpeta }}</code>. Para restaurar uno, cierra la aplicación y reemplaza <code>data/finanzas.db</code> por una copia.</p>
+  {% if not en_nube %}<p class="ayuda">Se guardan en <code>{{ carpeta }}</code>. Para restaurar uno, cierra la aplicación y reemplaza <code>data/finanzas.db</code> por una copia.</p>{% endif %}
 </section>
 {% endblock %}

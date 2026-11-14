@@ -22,7 +22,7 @@ COLUMNAS_NUEVAS = {
         "tarjeta_id": "INTEGER REFERENCES tarjeta_credito (id)",
     },
     "ingreso_programado": {
-        "ultimo_dia_habil": "BOOLEAN NOT NULL DEFAULT 0",
+        "ultimo_dia_habil": "BOOLEAN NOT NULL DEFAULT FALSE",
     },
     "movimiento": {
         "compra_tarjeta_id": "INTEGER REFERENCES compra_tarjeta (id)",
@@ -47,5 +47,6 @@ def migrar(engine) -> list[str]:
                     conexion.execute(text(f"ALTER TABLE {tabla} ADD COLUMN {columna} {definicion}"))
                     agregadas.append(f"{tabla}.{columna}")
         if "movimiento" in existentes:  # los movimientos antiguos pertenecen al mes de su fecha
-            conexion.execute(text("UPDATE movimiento SET mes = substr(fecha, 1, 7) WHERE mes IS NULL"))
+            mes_de_fecha = "to_char(fecha, 'YYYY-MM')" if engine.dialect.name == "postgresql" else "substr(fecha, 1, 7)"
+            conexion.execute(text(f"UPDATE movimiento SET mes = {mes_de_fecha} WHERE mes IS NULL"))
     return agregadas

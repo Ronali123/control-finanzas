@@ -95,6 +95,13 @@ Configuración → Respaldos. Al abrir la aplicación se guarda una copia autom�
 y puedes crear una manual con «Respaldar ahora» o descargar cualquiera. Para restaurar, cierra la aplicación y reemplaza `data/finanzas.db`
 por una copia.
 
+## Base en la nube (Supabase) — en preparación
+La aplicación puede usar **Postgres (Supabase)** en vez del archivo local, para abrirla desde cualquier dispositivo con los mismos datos.
+Se activa con la variable de entorno `DATABASE_URL` (cadena de conexión del *pooler* de Supabase); sin ella usa SQLite local como siempre.
+- Con la base en la nube no hay respaldos en archivo: los hace Supabase (Database → Backups).
+- La fecha de «hoy» y las horas usan la zona horaria de Chile (`America/Santiago`), no la del servidor.
+- Pendientes (siguientes pasos): contraseña de ingreso, traspaso de los datos, publicación en Vercel y app instalable (PWA).
+
 ## Categorías generales y subcategorías
 
 En Configuración → Categorías hay dos niveles: la categoría principal (por ejemplo «Alimentación») y sus subcategorías (Carnes,
