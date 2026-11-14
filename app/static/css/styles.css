@@ -346,3 +346,12 @@ details.plegable > summary::-webkit-details-marker { display: none; }
   .tabla.apilada .barra-pres { min-width: 0; }
   .o-1 { order: 1; } .o-2 { order: 2; } .o-3 { order: 3; } .o-4 { order: 4; } .o-5 { order: 5; } .o-6 { order: 6; } .o-7 { order: 7; }
 }
+
+/* pantalla de ingreso y botón Salir */
+.acceso { max-width: 420px; padding-top: 12vh; }
+.menu-salir { margin: 0 0 0 auto; }
+@media (max-width: 760px) {
+  .menu-salir { margin: auto 0 0; }
+  .menu-salir .btn { width: 100%; justify-content: flex-start; gap: .6rem; }
+  .menu-salir .btn .txt { position: static; width: auto; height: auto; clip: auto; overflow: visible; }
+}

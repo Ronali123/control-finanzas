@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Ingresar · Control de finanzas</title>
+  <script>
+    try { var t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.tema = t; } catch (e) {}
+  </script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%B0%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+  <main class="contenedor acceso">
+    <section class="panel">
+      <h1>💰 Finanzas</h1>
+      {% if sin_configurar %}
+        <div class="aviso error" role="alert">Falta configurar la contraseña de la aplicación (variable <code>APP_PASSWORD_HASH</code>). Mientras tanto no se puede ingresar.</div>
+      {% else %}
+        <p class="ayuda">Ingresa tu contraseña para ver tus finanzas.</p>
+        {% if error %}<div class="aviso error" role="alert">{{ error }}</div>{% endif %}
+        <form method="post" action="{{ url_for('acceso.ingresar') }}" class="formulario">
+          <input type="hidden" name="siguiente" value="{{ siguiente }}">
+          <label class="campo"><span class="etiqueta">Contraseña</span>
+            <input type="password" name="clave" autocomplete="current-password" autofocus required></label>
+          <div class="acciones-form"><button class="btn primario">Entrar</button></div>
+        </form>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>

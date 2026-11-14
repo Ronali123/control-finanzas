@@ -1,4 +1,4 @@
-<!doctype html>
+{% from '_macros.html' import ico_btn %}<!doctype html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
@@ -27,6 +27,8 @@
       <a href="{{ url_for('presupuesto.index') }}" class="{{ 'activo' if ep.startswith('presupuesto') }}">Presupuesto</a>
       <a href="{{ url_for('ahorro.index') }}" class="{{ 'activo' if ep == 'ahorro.index' or ep == 'ahorro.movimiento' }}">Ahorro</a>
       <a href="{{ url_for('configuracion.indice') }}" class="{{ 'activo' if ep.startswith('configuracion') }}">Configuración</a>
+      {% if login_activo %}<form method="post" action="{{ url_for('acceso.salir') }}" class="menu-salir">
+        <button class="btn secundario con-ico" title="Cerrar sesión" aria-label="Cerrar sesión">{{ ico_btn('salir', 'Salir') }}</button></form>{% endif %}
     </nav>
     <button class="btn tema" id="alternar-tema" type="button" aria-label="Cambiar entre modo claro y oscuro" title="Modo claro / oscuro">◐</button>
   </header>

@@ -1,8 +1,9 @@
 """Factory de la aplicación Flask (Control de Finanzas Personales)."""
 import os
+from datetime import timedelta
 from pathlib import Path
 
-from flask import Flask
+from flask import Flask, Response, redirect, request, session, url_for
 from sqlalchemy import func
 from sqlalchemy.pool import NullPool
 
@@ -44,15 +45,27 @@ def crear_app(config: dict | None = None) -> Flask:
             SQLALCHEMY_DATABASE_URI="sqlite:///" + (RAIZ / "data" / "finanzas.db").as_posix(),
             DB_ARCHIVO=str(RAIZ / "data" / "finanzas.db"),
         )
+    app.config.update(
+        PASSWORD_HASH=os.environ.get("APP_PASSWORD_HASH") or None,
+        PERMANENT_SESSION_LIFETIME=timedelta(days=90),
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",           # el navegador no manda la sesión en envíos desde otros sitios
+        SESSION_COOKIE_SECURE=bool(url_nube),    # en la nube solo viaja por HTTPS
+    )
     if config:
         app.config.update(config)
+    # Se pide contraseña en la nube (siempre) o si hay una configurada. Local y sin contraseña: abierto, como antes.
+    app.config["LOGIN_REQUERIDO"] = bool(url_nube) or bool(app.config.get("PASSWORD_HASH"))
+    if url_nube and app.config["SECRET_KEY"] == "finanzas-local-sin-login" and not app.config.get("TESTING"):
+        raise RuntimeError("En la nube hay que definir SECRET_KEY (una frase larga y aleatoria) en las variables de entorno.")
 
     db.init_app(app)
     from . import models  # noqa: F401  (registra las tablas)
 
-    from .routes import ahorro, configuracion, dashboard, movimientos, presupuesto, programados, respaldos, tarjetas
-    for modulo in (dashboard, movimientos, programados, tarjetas, presupuesto, ahorro, configuracion, respaldos):
+    from .routes import acceso, ahorro, configuracion, dashboard, movimientos, presupuesto, programados, respaldos, tarjetas
+    for modulo in (acceso, dashboard, movimientos, programados, tarjetas, presupuesto, ahorro, configuracion, respaldos):
         app.register_blueprint(modulo.bp)
+    _exigir_ingreso(app)
 
     _registrar_filtros(app)
     _registrar_contexto(app)
@@ -64,6 +77,25 @@ def crear_app(config: dict | None = None) -> Flask:
         if not app.config.get("TESTING") and app.config.get("DB_ARCHIVO"):  # el respaldo en archivo solo existe con SQLite local
             _respaldo_diario(app)
     return app
+
+
+def _exigir_ingreso(app: Flask) -> None:
+    """Todas las páginas piden la contraseña, salvo la de ingreso y los archivos estáticos (css/js)."""
+    from .services import acceso
+
+    LIBRES = {None, "static", "acceso.ingresar"}
+
+    @app.before_request
+    def exigir_ingreso():
+        if not app.config["LOGIN_REQUERIDO"] or request.endpoint in LIBRES:
+            return None
+        hash_contrasena = app.config.get("PASSWORD_HASH")
+        if not hash_contrasena:  # en la nube sin contraseña configurada: cerrado por defecto
+            return redirect(url_for("acceso.ingresar"))
+        if session.get("ingreso") == acceso.huella(hash_contrasena):
+            return None
+        siguiente = request.full_path.rstrip("?") if request.method == "GET" else "/"
+        return redirect(url_for("acceso.ingresar", siguiente=siguiente))
 
 
 def _respaldo_diario(app: Flask) -> None:
@@ -111,5 +143,5 @@ def _registrar_contexto(app: Flask) -> None:
         tarjetas_activas = TarjetaCredito.query.filter_by(activa=True).order_by(TarjetaCredito.id).all()
         return {
             "tarjetas_activas": tarjetas_activas, "cuentas_activas": cuentas, "categorias_rapido": categorias, "cuenta_principal": principal,
-            "hoy": hoy(), "mes_actual": fechas.mes_clave(hoy()), "mes_activo": consultas.mes_activo(hoy()),
+            "login_activo": app.config["LOGIN_REQUERIDO"], "hoy": hoy(), "mes_actual": fechas.mes_clave(hoy()), "mes_activo": consultas.mes_activo(hoy()),
         }
