@@ -16,8 +16,10 @@
 <body {% block atributos_cuerpo %}{% endblock %}>
   {% set ep = request.endpoint or '' %}
   <header class="barra no-modal">
+    <button class="btn secundario" id="abrir-menu" type="button" aria-label="Abrir el menú" aria-controls="menu-principal" aria-expanded="false">☰</button>
     <a class="marca" href="{{ url_for('dashboard.index') }}">💰 Finanzas</a>
-    <nav class="menu" aria-label="Navegación principal">
+    <nav class="menu" id="menu-principal" aria-label="Navegación principal">
+      <button class="btn secundario" id="cerrar-menu" type="button" aria-label="Cerrar el menú">✕ Cerrar</button>
       <a href="{{ url_for('dashboard.index') }}" class="{{ 'activo' if ep.startswith('dashboard') }}">Dashboard</a>
       <a href="{{ url_for('movimientos.lista') }}" class="{{ 'activo' if ep.startswith('movimientos') }}">Movimientos</a>
       <a href="{{ url_for('programados.lista') }}" class="{{ 'activo' if ep.startswith('programados') }}">Gastos programados</a>
@@ -28,6 +30,7 @@
     </nav>
     <button class="btn tema" id="alternar-tema" type="button" aria-label="Cambiar entre modo claro y oscuro" title="Modo claro / oscuro">◐</button>
   </header>
+  <div class="fondo-menu no-modal" id="fondo-menu" hidden></div>
 
   <main class="contenedor">
     {% with mensajes = get_flashed_messages(with_categories=true) %}

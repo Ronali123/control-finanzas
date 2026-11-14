@@ -47,6 +47,23 @@ small, .sub { color: var(--suave); font-size: .82rem; }
 .menu a:hover { background: var(--superficie-2); color: var(--texto); }
 .menu a.activo { background: var(--primario); color: var(--sobre-primario); }
 .tema { padding: .35rem .6rem; }
+/* menú lateral (solo en celular): el botón ☰ lo abre y se esconde al elegir, tocar el fondo o con Esc */
+#abrir-menu, #cerrar-menu { display: none; }
+.fondo-menu { position: fixed; inset: 0; background: rgba(0, 0, 0, .5); z-index: 35; }
+.menu-abierto .barra { z-index: 40; }   /* la barra (y el menú que lleva dentro) quedan sobre el fondo oscuro */
+.fondo-menu[hidden] { display: none; }
+@media (max-width: 760px) {
+  #abrir-menu { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; font-size: 1.2rem; padding: 0; }
+  #cerrar-menu { display: inline-flex; align-items: center; justify-content: flex-start; min-height: 44px; margin-bottom: .5rem; }
+  .barra .tema { margin-left: auto; min-height: 44px; min-width: 44px; }
+  .contenedor { padding-bottom: calc(8rem + env(safe-area-inset-bottom)); }   /* espacio para que el botón «+ Gasto» no tape lo último */
+  .menu { position: fixed; top: 0; left: 0; bottom: 0; width: min(280px, 82vw); flex: none; flex-direction: column; gap: .2rem;
+          overflow-y: auto; padding: .8rem; background: var(--superficie); border-right: 1px solid var(--borde);
+          box-shadow: 4px 0 18px rgba(0, 0, 0, .25); transform: translateX(-105%); visibility: hidden;
+          transition: transform .2s ease, visibility 0s .2s; }
+  .menu.abierto { transform: none; visibility: visible; transition: transform .2s ease; }
+  .menu a { padding: .85rem 1rem; font-size: 1.05rem; }
+}
 
 .contenedor { max-width: 1100px; margin: 0 auto; padding: 1.2rem 1rem 6rem; }
 .encabezado-pagina { margin-bottom: 1rem; }

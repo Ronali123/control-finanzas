@@ -2,6 +2,25 @@
 (function () {
   'use strict';
 
+  // --- menú lateral del celular ---
+  (function () {
+    var menu = document.getElementById('menu-principal'), abrir = document.getElementById('abrir-menu');
+    var fondo = document.getElementById('fondo-menu'), cerrar = document.getElementById('cerrar-menu');
+    if (!menu || !abrir) return;
+    function mostrar(si) {
+      menu.classList.toggle('abierto', si);
+      document.body.classList.toggle('menu-abierto', si);
+      fondo.hidden = !si;
+      abrir.setAttribute('aria-expanded', si ? 'true' : 'false');
+      if (si) cerrar.focus(); else abrir.focus();
+    }
+    abrir.addEventListener('click', function () { mostrar(true); });
+    cerrar.addEventListener('click', function () { mostrar(false); });
+    fondo.addEventListener('click', function () { mostrar(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menu.classList.contains('abierto')) mostrar(false); });
+    window.matchMedia('(min-width: 761px)').addEventListener('change', function (e) { if (e.matches) { menu.classList.remove('abierto'); document.body.classList.remove('menu-abierto'); fondo.hidden = true; } });
+  })();
+
   // --- modo claro / oscuro (se guarda en el navegador) ---
   var boton = document.getElementById('alternar-tema');
   if (boton) {
