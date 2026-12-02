@@ -484,3 +484,22 @@ details.lista-gastos[open] > summary { margin-bottom: .8rem; }
 .resumen-pres.semaforo { border-left-width: 6px; }
 @media (min-width: 761px) { .tabla td .barra-pres { min-width: 260px; } }
 .resumen-pres-fila { margin-bottom: .8rem; }
+
+/* ---------- Ahorro (maqueta B): reparto del ahorro a la izquierda; lista de cuentas y detalle a la derecha ---------- */
+.ahorro-cols { display: flex; gap: 1rem; align-items: flex-start; }
+.ahorro-izq { width: 480px; flex: none; }
+.ahorro-der { flex: 1; min-width: 0; }
+.reparto { display: flex; height: 20px; border-radius: 99px; overflow: hidden; background: var(--neutro); }
+.leyenda-ahorro { list-style: none; margin: .8rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .35rem; }
+.leyenda-ahorro li { display: flex; gap: .5rem; align-items: center; }
+.leyenda-ahorro li > i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.leyenda-ahorro .g { flex: 1; min-width: 0; }
+.lista-cuentas { display: flex; flex-direction: column; }
+main .fila-cuenta { display: flex; align-items: center; gap: .8rem; padding: .6rem .3rem; border-top: 1px solid var(--borde); text-decoration: none; color: var(--tinta); min-height: 48px; }
+main .fila-cuenta:first-child { border-top: 0; }
+main a.fila-cuenta:hover { background: var(--neutro); }
+main .fila-cuenta.activa { background: var(--acento-suave); border-radius: 8px; }
+main .fila-cuenta.total { border-top: 2px solid var(--borde); font-size: 1.05rem; }
+.fila-cuenta .g { flex: 1; min-width: 0; }
+@media (max-width: 1000px) { .ahorro-cols { flex-direction: column; } .ahorro-izq, .ahorro-der { width: 100%; } }
+@media (max-width: 760px) { main a.fila-cuenta:not(.btn):not(.btn-icono) { display: flex; padding: .6rem .3rem; } }

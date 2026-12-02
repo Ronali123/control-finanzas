@@ -85,7 +85,7 @@ El ahorro mensual funciona como un gasto programado: mientras no lo resuelves re
 
 ## Pantalla Ahorro (otros bancos)
 
-Una pestaña por cuenta de ahorro con su saldo e historial. Son solo indicadores: **no afectan el disponible**. Acciones por cuenta:
+Maqueta B: a la izquierda el **total ahorrado**, una barra de cómo se reparte entre tus cuentas y la leyenda con cada saldo; a la derecha la lista «Dónde está tu ahorro» (tocar una cuenta la elige) y, debajo, la cuenta elegida con «Mover dinero» e historial. Son solo indicadores: **no afectan el disponible**. Acciones por cuenta:
 enviar desde la cuenta principal, recibir dinero directo (depósito), sacar (retiro) y mover a la cuenta principal. Depósito y retiro son
 tipos de movimiento propios que solo cambian el saldo (no son ingreso ni gasto). Para fijar el saldo de una cuenta: Configuración → Cuentas.
 
