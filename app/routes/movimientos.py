@@ -156,10 +156,12 @@ def lista():
     categorias_lado = sorted(por_general.values(), key=lambda f: (-f["total"], f["categoria"].nombre))
     n_visibles = len(visibles)
     categoria_activa = None  # id de la categoría general resaltada
+    tipo_resaltado = filtros["tipo"]  # cifra que se destaca: el tipo filtrado o, si se filtra por categoría, el tipo de esa categoría
     if filtros["categoria"].isdigit():
         elegida = db.session.get(Categoria, int(filtros["categoria"]))
         if elegida is not None:
             categoria_activa = (elegida.padre or elegida).id
+            tipo_resaltado = tipo_resaltado or elegida.tipo
             # elegir una categoría general incluye sus subcategorías
             ids = {elegida.id} | {s.id for s in elegida.subcategorias}
             visibles = [m for m in visibles if m.categoria_id in ids]
@@ -170,7 +172,7 @@ def lista():
         total_ingresos=sum(m.monto for m in del_mes if m.tipo == "ingreso"),
         total_gastos=sum(m.monto for m in del_mes if m.tipo == "gasto"),
         total_transferencias=sum(m.monto for m in del_mes if m.tipo == "transferencia"),
-        categorias_lado=categorias_lado, categoria_activa=categoria_activa,
+        categorias_lado=categorias_lado, categoria_activa=categoria_activa, tipo_resaltado=tipo_resaltado,
         categorias=Categoria.query.order_by(Categoria.tipo, Categoria.nombre).all(),
         cuentas=Cuenta.query.order_by(Cuenta.nombre).all(),
     )

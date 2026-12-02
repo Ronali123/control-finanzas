@@ -24,7 +24,7 @@
 {# tres cifras del mes: tocarlas filtra por ese tipo (volver a tocar quita el filtro) #}
 <div class="cifras-mov">
   {% for t, nombre, valor in [('ingreso', 'Ingresos', total_ingresos), ('gasto', 'Gastos', total_gastos), ('transferencia', 'Transferencias', total_transferencias)] %}
-  <a class="cifra {{ 'activa' if filtros.tipo == t }}" href="{{ url_for('movimientos.lista', **dict(q, tipo=None if filtros.tipo == t else t)) }}" {{ 'aria-current=true' if filtros.tipo == t }}>
+  <a class="cifra {{ 'activa' if tipo_resaltado == t }}" href="{{ url_for('movimientos.lista', **dict(q, tipo=None if filtros.tipo == t else t)) }}" {{ 'aria-current=true' if filtros.tipo == t }}>
     <span class="sub">{{ nombre }}</span>
     <strong class="monto {{ 'pos' if t == 'ingreso' else ('neg' if t == 'gasto' else 'neutro') }}">{{ ('-' if t == 'gasto' and valor else '') ~ (valor|clp) }}</strong>
   </a>

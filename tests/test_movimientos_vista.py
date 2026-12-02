@@ -39,3 +39,11 @@ def test_la_alta_rapida_esta_en_la_pantalla_y_guarda_el_gasto(client, base):
     client.post("/movimientos/rapido", data={"monto": "5.990", "categoria_id": base["supermercado"].id,
                                              "cuenta_id": base["principal"].id, "descripcion": "Pan de la alta rápida"})
     assert Movimiento.query.filter_by(descripcion="Pan de la alta rápida").count() == 1
+
+
+def test_filtrar_por_categoria_de_gasto_resalta_la_cifra_de_gastos(client, base):
+    html = client.get(f"/movimientos/?mes=2026-10&categoria={base['supermercado'].id}").get_data(as_text=True)
+    gastos = html.split('class="cifra ')
+    assert any(parte.startswith("activa") and "Gastos" in parte[:200] for parte in gastos)
+    sin_filtro = client.get("/movimientos/?mes=2026-10").get_data(as_text=True)
+    assert 'class="cifra activa' not in sin_filtro
