@@ -470,3 +470,17 @@ details.lista-gastos[open] > summary { margin-bottom: .8rem; }
 @media (max-width: 1000px) { .tarj-cols { flex-direction: column; } .tarj-izq, .tarj-der { width: 100%; } .tarj-gran strong { font-size: 1.8rem; } }
 .tarj-der .proyeccion li { grid-template-columns: 1fr auto; }
 @media (max-width: 760px) { .tarj-der .proyeccion li { grid-template-columns: 1fr auto; } .tarj-der .tabla td, .tarj-der .tabla th { padding-inline: .35rem; } }
+
+/* ---------- Presupuesto (maqueta A): resumen con semáforo y tabla editable con marca del avance del mes ---------- */
+.barra-pres { position: relative; overflow: visible; }
+.barra-pres.grande { height: 16px; border-radius: 99px; }
+.barra-pres.grande i { border-radius: 99px; }
+.marca-dias { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--tinta); }
+.resumen-pres-fila { display: flex; gap: 1.5rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.resumen-pres-barra { flex: 1 1 280px; max-width: 420px; }
+.resumen-gran { margin: 0; }
+.resumen-gran strong { font-size: 1.9rem; font-variant-numeric: tabular-nums; }
+.sr-semaforo { font-size: .95rem; margin: .8rem 0 0; }
+.resumen-pres.semaforo { border-left-width: 6px; }
+@media (min-width: 761px) { .tabla td .barra-pres { min-width: 260px; } }
+.resumen-pres-fila { margin-bottom: .8rem; }
