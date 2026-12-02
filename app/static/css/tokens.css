@@ -1,0 +1,49 @@
+/* ============================================================================================================
+   TOKENS DE COLOR DE CONTROL GM (misma paleta que el Hub): el ÚNICO archivo con colores. Paleta activa: «Pizarra» (galería paletas-hub.html).
+   Cada token es un par light-dark(CLARO, OSCURO): el tema lo decide `color-scheme` en <html data-tema>:
+     auto (sigue al sistema) · claro · oscuro   → ver Opciones. Ninguna otra hoja ni plantilla escribe colores.
+   Para cambiar de paleta: reemplaza los valores de la sección «PALETA» (ver README, «Paletas de color»).
+   ============================================================================================================ */
+:root{color-scheme:light dark}
+:root[data-tema="claro"]{color-scheme:light}
+:root[data-tema="oscuro"]{color-scheme:dark}
+
+:root{
+  /* ---------- PALETA (claro, oscuro) ---------- */
+  --riel:            light-dark(#263445, #0f1923);   /* barra/riel de navegación */
+  --riel-activo:     light-dark(#3a4d63, #243447);   /* ítem activo y hover del riel */
+  --riel-texto:      light-dark(#d5dee8, #c9d4df);
+  --marca:           light-dark(#67d4ec, #67d4ec);   /* logotipo y detalles sobre el riel */
+  --fondo:           light-dark(#f3f5f7, #131d27);
+  --superficie:      light-dark(#ffffff, #1b2733);   /* tarjetas, campos */
+  --tinta:           light-dark(#14202b, #e8eef4);   /* texto principal */
+  --tinta-suave:     light-dark(#546372, #a3b2c1);   /* texto secundario */
+  --acento:          light-dark(#0e7490, #22b8d6);   /* relleno de botón principal y acentos sólidos */
+  --acento-tinta:    light-dark(#0e7490, #5cd0e8);   /* el acento usado como texto, borde o barra */
+  --sobre-acento:    light-dark(#ffffff, #0b1219);   /* texto sobre el relleno --acento */
+  --ok:              light-dark(#1b7a4a, #4cc38a);
+  /* reuniones (Calendario y avisos de Inicio): azul propio, distinto del acento cian; texto/borde ≥ 4.5:1 sobre --superficie */
+  --reunion:         light-dark(#1d4ed8, #7ba3ff);
+  --sobre-reunion:   light-dark(#ffffff, #0b1219);   /* texto sobre el relleno --reunion */
+  --aviso:           light-dark(#8a5200, #e8a33d);
+  --urgente:         light-dark(#b9302a, #f2776d);
+  /* series de gráficos (urgencia alta/media/baja): validadas con el skill dataviz en claro y oscuro (separación para daltónicos, banda de luminosidad, contraste ≥ 3:1) */
+  --s-alta:          light-dark(#b9302a, #e4637a);
+  --s-media:         light-dark(#c98500, #c98500);
+  --s-baja:          light-dark(#1b87a6, #3a9fc0);
+  --rejilla:         light-dark(#e6eaee, #2a3a4b);   /* líneas guía de los gráficos */
+  --e:               var(--tinta-suave);   /* punto de color de una etiqueta de Gmail: cada punto lo sobrescribe con su color (solo decorativo; el nombre va en texto) */
+  --borde:           light-dark(#dfe4ea, #2a3a4b);   /* líneas decorativas */
+  --borde-control:   light-dark(#7a8794, #6f8396);   /* borde de campos y botones (≥ 3:1) */
+
+  /* ---------- Derivados (no se tocan al cambiar de paleta) ---------- */
+  --acento-suave:    color-mix(in srgb, var(--acento-tinta) 12%, var(--superficie));
+  --acento-hover:    color-mix(in srgb, var(--acento) 86%, var(--tinta));
+  --urgente-suave:   color-mix(in srgb, var(--urgente) 10%, var(--superficie));
+  --aviso-suave:     color-mix(in srgb, var(--aviso) 10%, var(--superficie));
+  --reunion-suave:   color-mix(in srgb, var(--reunion) 12%, var(--superficie));
+  --ok-suave:        color-mix(in srgb, var(--ok) 10%, var(--superficie));
+  --hover:           color-mix(in srgb, var(--tinta) 5%, var(--superficie));
+  --neutro:          color-mix(in srgb, var(--tinta) 8%, var(--superficie));
+  --riel-campo:      color-mix(in srgb, var(--riel-texto) 12%, var(--riel));
+}

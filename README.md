@@ -205,3 +205,13 @@ seed.py  run.py  requirements.txt
 ```
 
 Los cálculos financieros viven solo en `app/services/` (`disponible.py`, `fechas.py` y `tarjetas_calculo.py` son funciones puras).
+
+## Paleta de color («Pizarra») y cómo cambiarla
+Todos los colores de la interfaz viven en **un solo archivo: `app/static/css/tokens.css`** (la misma paleta del Hub Zulueta). Cada token es un par `light-dark(claro, oscuro)` y el tema lo decide `data-tema` (`auto` sigue al sistema, `claro`, `oscuro`; el interruptor ◐ lo guarda en el navegador y se aplica antes de pintar, sin parpadeo).
+- **Para cambiar de paleta** edita solo los valores de la sección «PALETA» de `tokens.css`. Ni `styles.css`, ni las plantillas ni el JS propio escriben colores: usan `var(--token)`.
+- Los gráficos (Chart.js) leen los tokens con `window.colorDe('--token')` (`static/js/colores.js`), que los resuelve para el tema activo.
+- Excepción: el color de cada categoría se guarda en la base de datos y se muestra tal cual.
+- La prueba `tests/test_paleta.py` falla si aparece un hex, `rgb()`/`hsl()` o un color con nombre fuera de `tokens.css`.
+
+## Dashboard (maqueta B)
+Panel izquierdo fijo con el resumen (disponible real, disponible por día, semáforo, ingresos, gastado, comprometido, ahorro planificado, saldo en banco y «+ Gasto») y, a la derecha, el detalle: alertas, gasto acumulado (este mes vs mes anterior vs ritmo ideal), gastos por categoría, top 5 gastos, próximos vencimientos y lo demás del mes. En el teléfono todo va en una sola columna y el menú se abre con ☰. Los datos nuevos salen de `app/services/resumen_dashboard.py` (solo lectura; no cambia reglas de negocio). La pantalla «Reportes» es un acceso en el menú; sus cálculos llegan en la Fase 4.

@@ -24,9 +24,7 @@
     return lineas;
   }
 
-  function variable(nombre, defecto) {
-    return getComputedStyle(document.documentElement).getPropertyValue(nombre).trim() || defecto;
-  }
+  var variable = window.colorDe;
 
   // valor al final de cada barra (etiqueta directa, sin tocar el eje)
   var etiquetasDeValor = {
@@ -35,7 +33,7 @@
       var ctx = chart.ctx, meta = chart.getDatasetMeta(1);
       ctx.save();
       ctx.font = '600 12px system-ui, sans-serif';
-      ctx.fillStyle = variable('--texto', '#18212d');
+      ctx.fillStyle = variable('--tinta');
       ctx.textBaseline = 'middle';
       meta.data.forEach(function (barra, i) {
         var finPresupuesto = chart.scales.x.getPixelForValue(datos[i].presupuesto || 0);
@@ -47,13 +45,13 @@
 
   function dibujar() {
     if (grafico) grafico.destroy();
-    var suave = variable('--suave', '#5a6675'), borde = variable('--borde', '#dbe1e8');
+    var suave = variable('--tinta-suave'), borde = variable('--borde');
     var datasets = [
       { label: 'Presupuesto', data: datos.map(function (d) { return d.presupuesto || null; }), grouped: false,
-        backgroundColor: variable('--superficie-2', '#eef1f5'), borderColor: borde, borderWidth: 1,
+        backgroundColor: variable('--neutro'), borderColor: borde, borderWidth: 1,
         barPercentage: 0.9, categoryPercentage: 0.8, borderRadius: 4, hidden: !hayPresupuesto },
       { label: 'Gastado', data: datos.map(function (d) { return d.gastado; }), grouped: false,
-        backgroundColor: variable('--primario', '#2457c5'), barPercentage: 0.5, categoryPercentage: 0.8, borderRadius: 4 }
+        backgroundColor: variable('--acento-tinta'), barPercentage: 0.5, categoryPercentage: 0.8, borderRadius: 4 }
     ];
     grafico = new Chart(lienzo, {
       type: 'bar',
@@ -64,7 +62,7 @@
         scales: {
           x: { beginAtZero: true, grid: { color: borde }, border: { display: false },
                ticks: { color: suave, callback: function (v) { return clp(v); }, maxTicksLimit: 5 } },
-          y: { grid: { display: false }, border: { color: borde }, ticks: { color: variable('--texto', '#18212d'), font: { size: movil() ? 11 : 13 } } }
+          y: { grid: { display: false }, border: { color: borde }, ticks: { color: variable('--tinta'), font: { size: movil() ? 11 : 13 } } }
         },
         plugins: {
           legend: { display: hayPresupuesto, position: 'top', align: 'end', labels: { color: suave, boxWidth: 12, boxHeight: 12 } },

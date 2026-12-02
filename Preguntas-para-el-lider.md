@@ -1,0 +1,9 @@
+- Ronda 1 Dashboard: usé mes demo «Noviembre 2026, día 18 de 30» (disponible real $389.200, $32.433/día, semáforo verde); alternativa: usar el mes real de la app.
+- Ronda 1 Dashboard: el teléfono muestra el menú solo como ☰ (cerrado), sin dibujar el panel abierto; alternativa: añadir una 4.ª vista con el menú desplegado.
+- Ronda 1 Dashboard: los 6 tonos de la torta (B) son mezclas del acento con la superficie (sin colores nuevos); alternativa: ampliar la paleta con series categóricas en tokens.css.
+- Fase B: dos pruebas antiguas exigían que el Dashboard NO mostrara «Disponible por día»; la maqueta B (decisión del usuario) y CLAUDE.md lo piden, así que actualicé esas aserciones (test_rutas, test_dashboard_principales). Alternativa: ocultarlo de nuevo.
+- Fase B: el menú tiene 8 ítems como en la maqueta; «Reportes» es una página provisoria (/reportes) hasta la Fase 4. Alternativa: dejar 7 ítems.
+- Fase B: alertas implementadas solo con datos existentes (categoría >90 %, disponible negativo, semáforo amarillo/rojo, boleta variable +25 % sobre su promedio, pagos vencidos). Faltan «disponible por día bajo umbral» (no hay umbral configurable) y «tarjeta pagada solo con el mínimo» (Fase 5).
+- Fase B: sobre fondo oscuro del panel uso --riel-texto para las cifras (no existe un «blanco puro» en la paleta). Alternativa: añadir un token --sobre-riel.
+- Fase B: seed.py está desactualizado (usa tarjetas.cierre_anterior, que ya no existe); para las capturas lo esquivé sin tocarlo. Conviene que alguien lo repare.
+- Fase B: el botón flotante «+ Gasto» se oculta en el Dashboard de escritorio (el panel izquierdo trae el suyo); en las demás pantallas y en el teléfono sigue.

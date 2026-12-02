@@ -1,123 +1,158 @@
 {% extends 'base.html' %}
 {% from '_macros.html' import monto, icono, ico_btn %}
 {% block titulo %}Dashboard{% endblock %}
+{% block clase_main %}contenedor ancho{% endblock %}
+{% block atributos_cuerpo %}class="en-dashboard"{% endblock %}
 
 {% block contenido %}
-<div class="encabezado-pagina">
-  <div class="selector-mes">
-    <a class="btn secundario chico con-ico" href="{{ url_for('dashboard.index', mes=mes_anterior) }}" aria-label="Mes anterior" title="Mes anterior">{{ icono('izq') }}</a>
-    <h1>{{ mes|mes_nombre }}</h1>
-    <a class="btn secundario chico con-ico" href="{{ url_for('dashboard.index', mes=mes_siguiente) }}" aria-label="Mes siguiente" title="Mes siguiente">{{ icono('der') }}</a>
-    {% if mes != mes_activo %}<a class="btn chico con-ico" href="{{ url_for('dashboard.index') }}" title="Volver a {{ mes_activo|mes_nombre }}" aria-label="Volver a {{ mes_activo|mes_nombre }}">{{ ico_btn('hoy', 'Volver a ' ~ (mes_activo|mes_nombre)) }}</a>{% endif %}
+<div class="cuerpo-dash">
+<aside class="res" aria-label="Resumen del mes">
+  <div>
+    <p class="res-etq">Disponible real</p>
+    <p class="gig">{{ r.disponible_real|clp }}</p>
+    {% if r.disponible_real < 0 %}<span class="pildora p-ur">Sobregirado</span>{% endif %}
+    <p class="res-ayuda">Lo que aún puedes gastar este mes sin comprometer tus pagos ni tu ahorro.</p>
+    {% if e.enviado_a_otras_cuentas %}<p class="res-ayuda">Ya descuenta {{ e.enviado_a_otras_cuentas|abs|clp }} {{ 'enviados a' if e.enviado_a_otras_cuentas > 0 else 'devueltos desde' }} otras cuentas, además del ahorro.</p>{% endif %}
+    {% if e.ingresos_esperados %}<p class="res-ayuda">Solo con lo ya recibido: <strong>{{ r.disponible_recibido|clp }}</strong></p>{% endif %}
   </div>
-  <p class="sub">Hoy es {{ hoy|fecha_corta }} · próximo ingreso el {{ e.proximo_ingreso|fecha_corta }}
-    {% if mes != mes_activo %}· <strong>estás viendo {{ 'un mes pasado' if mes < mes_activo else 'un mes futuro' }}</strong>{% endif %}</p>
-</div>
-
-<section class="heroes" aria-label="Disponible">
-  <article class="hero {{ 'malo' if r.disponible_real < 0 else 'bueno' }}">
-    <h2>Disponible real del mes</h2>
-    <p class="cifra">{{ r.disponible_real|clp }}</p>
-    <p class="ayuda">Lo que aún puedes gastar este mes sin comprometer tus pagos ni tu ahorro.</p>
-    {% if e.enviado_a_otras_cuentas %}<p class="ayuda">Ya descuenta {{ e.enviado_a_otras_cuentas|abs|clp }} {{ 'enviados a' if e.enviado_a_otras_cuentas > 0 else 'devueltos desde' }} otras cuentas, además del ahorro.</p>{% endif %}
-    {% if e.ingresos_esperados %}<p class="ayuda">Con lo ya recibido (sin los {{ e.ingresos_esperados|clp }} esperados):
-      <strong class="{{ 'neg' if r.disponible_recibido < 0 }}">{{ r.disponible_recibido|clp }}</strong></p>{% endif %}
-  </article>
-  {% if mes == mes_activo %}
-  <article class="hero {{ 'malo' if saldo_principal < 0 else 'bueno' }}">
-    <h2>Saldo en banco{% if principal %} · {{ principal.nombre }}{% endif %}</h2>
-    <p class="cifra">{{ saldo_principal|clp }}</p>
-    <p class="ayuda">Lo que la app calcula hoy en tu cuenta principal, para compararlo con el saldo de tu banco.</p>
-  </article>
-  {% else %}
-  <article class="hero">
-    <h2>Saldo en banco</h2>
-    <p class="cifra">—</p>
-    <p class="ayuda">El saldo real solo se muestra para el mes en curso ({{ mes_activo|mes_nombre }}).</p>
-  </article>
-  {% endif %}
-  <article class="hero {{ 'bueno' if total_extra }}">
-    <h2>Ingreso extra</h2>
-    <p class="cifra">{{ total_extra|clp }}</p>
-    <p class="ayuda">Lo recibido en {{ mes|mes_nombre }} fuera de tus ingresos programados (transferencias, otros ingresos).</p>
-    {% if ingresos_extra %}
-      <ul class="sub-cat">
-        {% for m in ingresos_extra[:3] %}<li>{{ m.fecha|dia_mes }} · {{ m.descripcion or m.categoria.nombre }} <span class="derecha">{{ m.monto|clp }}</span></li>{% endfor %}
-        {% if ingresos_extra|length > 3 %}<li class="sub">+ {{ ingresos_extra|length - 3 }} más (ver en Movimientos)</li>{% endif %}
-      </ul>
+  <div>
+    <p class="res-etq">Disponible por día</p>
+    <p class="med">{{ r.disponible_por_dia|clp }}</p>
+    <p class="res-ayuda">{{ r.dias_restantes }} día{{ '' if r.dias_restantes == 1 else 's' }} hasta tu próximo ingreso ({{ e.proximo_ingreso|fecha_corta }})</p>
+  </div>
+  <div class="sem" aria-label="Semáforo del mes">
+    <p class="sem-t"><strong>Semáforo del mes</strong>
+      {% if semaforo %}<span class="pildora p-{{ {'verde': 'ok', 'amarillo': 'av', 'rojo': 'ur'}[semaforo.color] }}">● {{ {'verde': 'Verde · Vas bien', 'amarillo': 'Amarillo · Cuidado', 'rojo': 'Rojo · Vas muy rápido'}[semaforo.color] }}</span>{% endif %}</p>
+    {% if semaforo %}
+      <div class="sem-barra" role="img" aria-label="{{ semaforo.pct_gastado }}% del presupuesto gastado y {{ semaforo.pct_dias }}% de los días transcurridos"><b style="width: {{ [semaforo.pct_gastado, 100]|min }}%"></b><i style="left: {{ semaforo.pct_dias }}%"></i></div>
+      <p class="res-ayuda">Barra: {{ semaforo.pct_gastado }} % del presupuesto gastado ({{ semaforo.gastado|clp }} de {{ semaforo.presupuesto|clp }}) · Línea: {{ semaforo.pct_dias }} % de los días.</p>
+    {% else %}
+      <p class="res-ayuda">Define tu <a href="{{ url_for('presupuesto.index') }}">presupuesto por categoría</a> para ver si vas a buen ritmo.</p>
     {% endif %}
-  </article>
-</section>
-
-<section class="panel" aria-label="Gasto por categoría principal">
-  <h2>Gasto de {{ mes|mes_nombre }} por categoría principal</h2>
-  {% if principales %}
-  <div class="grafico-principales" style="height: {{ 70 + principales|length * 34 }}px">
-    <canvas id="grafico-principales" role="img" aria-label="Gasto del mes por categoría principal"></canvas>
   </div>
-  <script id="datos-principales" type="application/json">{{ principales_json|tojson }}</script>
-  <details class="ver-tabla">
-    <summary>Ver como tabla</summary>
-    <div class="tabla-scroll"><table class="tabla">
-      <thead><tr><th>Categoría</th><th class="num">Gastado</th><th class="num">Presupuesto</th><th class="num">%</th></tr></thead>
-      <tbody>
-      {% for p in principales %}
-        <tr><td>{{ p.categoria.icono }} {{ p.categoria.nombre }}</td><td class="num">{{ p.gastado|clp }}</td>
-          <td class="num">{{ p.presupuesto|clp if p.presupuesto else '—' }}</td><td class="num">{{ (p.pct ~ '%') if p.presupuesto else '—' }}</td></tr>
-        {% for s in p.subcategorias %}<tr class="sub"><td>&nbsp;&nbsp;↳ {{ s.categoria.nombre }}</td><td class="num">{{ s.gastado|clp }}</td><td class="num">{{ s.presupuesto|clp if s.presupuesto else '—' }}</td><td></td></tr>{% endfor %}
-      {% endfor %}
-      </tbody>
-    </table></div>
-  </details>
-  <p class="ayuda"><a href="{{ url_for('presupuesto.index', mes=mes) }}">Definir o ver el presupuesto</a></p>
-  {% else %}
-    <p class="vacio">Aún no hay gastos ni presupuesto en este mes.</p>
-  {% endif %}
-</section>
+  <hr>
+  <div class="l"><span>Ingresos del mes<small>{{ e.ingresos_recibidos|clp }} recibidos · {{ e.ingresos_esperados|clp }} esperados</small></span><b>{{ r.ingresos_total|clp }}</b></div>
+  <div class="l"><span>Gastado hasta hoy<small>Dinero que ya salió este mes</small></span><b>{{ e.gastado_hasta_hoy|clp }}</b></div>
+  <div class="l"><span>Comprometido pendiente<small>Programados sin pagar{% if cuotas_tarjeta.por_pagar %} + {{ cuotas_tarjeta.por_pagar|clp }} por pagar con tarjeta{% endif %}</small></span><b>{{ e.comprometido_pendiente|clp }}</b></div>
+  <div class="l"><span>Ahorro planificado</span><b>{{ e.ahorro_planificado|clp }}</b></div>
+  {% if mes == mes_activo %}<div class="l"><span>Saldo en banco{% if principal %}<small>{{ principal.nombre }}</small>{% endif %}</span><b>{{ saldo_principal|clp }}{% if saldo_principal < 0 %} <span class="pildora p-ur">Negativo</span>{% endif %}</b></div>{% else %}<p class="res-ayuda">El saldo real en banco solo se muestra para el mes en curso ({{ mes_activo|mes_nombre }}).</p>{% endif %}
+  <button class="btn gasto-res" type="button" data-abrir-rapido>+ Gasto</button>
+</aside>
 
-<section class="panel semaforo {{ semaforo.color if semaforo else '' }}" aria-label="Semáforo del mes">
-  <h2>Semáforo del mes</h2>
-  {% if semaforo %}
-    <p>Llevas el <strong>{{ semaforo.pct_gastado }}%</strong> del presupuesto ({{ semaforo.gastado|clp }} de {{ semaforo.presupuesto|clp }})
-      y han pasado el <strong>{{ semaforo.pct_dias }}%</strong> del mes.
-      <span class="etiqueta-estado {{ semaforo.color }}">{{ {'verde': 'Vas bien', 'amarillo': 'Cuidado', 'rojo': 'Vas muy rápido'}[semaforo.color] }}</span>
-      <a href="{{ url_for('presupuesto.index') }}">ver presupuesto</a></p>
-  {% else %}
-    <p class="ayuda">Define tu <a href="{{ url_for('presupuesto.index') }}">presupuesto por categoría</a> para ver si vas gastando a buen ritmo.</p>
-  {% endif %}
-</section>
+<div class="det">
+  <div class="encabezado-pagina">
+    <div class="selector-mes">
+      <a class="btn secundario chico con-ico" href="{{ url_for('dashboard.index', mes=mes_anterior) }}" aria-label="Mes anterior" title="Mes anterior">{{ icono('izq') }}</a>
+      <h1>{{ mes|mes_nombre }}</h1>
+      <a class="btn secundario chico con-ico" href="{{ url_for('dashboard.index', mes=mes_siguiente) }}" aria-label="Mes siguiente" title="Mes siguiente">{{ icono('der') }}</a>
+      {% if mes != mes_activo %}<a class="btn chico con-ico" href="{{ url_for('dashboard.index') }}" title="Volver a {{ mes_activo|mes_nombre }}" aria-label="Volver a {{ mes_activo|mes_nombre }}">{{ ico_btn('hoy', 'Volver a ' ~ (mes_activo|mes_nombre)) }}</a>{% endif %}
+    </div>
+    <p class="sub">Hoy es {{ hoy|fecha_corta }} · día {{ acumulado.hoy }} de {{ acumulado.dias }}
+      {% if mes != mes_activo %}· <strong>estás viendo {{ 'un mes pasado' if mes < mes_activo else 'un mes futuro' }}</strong>{% endif %}</p>
+  </div>
 
-<section class="tarjetas-kpi" aria-label="Cómo se calcula">
-  <article class="kpi kpi-ingresos">
-    <span class="kpi-titulo">Ingresos del mes</span>
-    <strong>{{ r.ingresos_total|clp }}</strong>
-    <small>{{ e.ingresos_recibidos|clp }} recibidos · {{ e.ingresos_esperados|clp }} esperados</small>
-  </article>
-  <article class="kpi kpi-gastado">
-    <span class="kpi-titulo">− Gastado hasta hoy</span>
-    <strong>{{ e.gastado_hasta_hoy|clp }}</strong>
-    <small>Dinero que ya salió este mes{% if cuotas_tarjeta.pagado %} (incluye {{ cuotas_tarjeta.pagado|clp }} de pagos de tarjeta){% endif %}</small>
-  </article>
-  <article class="kpi kpi-comprometido">
-    <span class="kpi-titulo">− Comprometido pendiente</span>
-    <strong>{{ e.comprometido_pendiente|clp }}</strong>
-    <small>Gastos programados sin pagar{% if cuotas_tarjeta.por_pagar %} + {{ cuotas_tarjeta.por_pagar|clp }} por pagar con tarjeta{% endif %} <a href="{{ url_for('programados.lista') }}">ver</a></small>
-  </article>
-  <article class="kpi kpi-ahorro">
+  {% if alertas %}
+  <section class="panel" aria-label="Alertas"><h2>Alertas</h2>
+    {% for a in alertas %}<div class="alerta {{ a.nivel }}"><b aria-hidden="true">{{ '⚠' if a.nivel == 'urgente' else '!' }}</b><span>{{ a.texto }}</span></div>{% endfor %}
+  </section>
+  {% endif %}
+
+  <section class="panel" aria-label="Gasto acumulado del mes">
+    <h2>Gasto acumulado del mes</h2>
+    {% if acumulado.actual %}
+      <div class="grafico-acumulado"><canvas id="grafico-acumulado" role="img" aria-label="Gasto acumulado: este mes, mes anterior y ritmo ideal"></canvas></div>
+      <script id="datos-acumulado" type="application/json">{{ acumulado|tojson }}</script>
+      <ul class="leyenda-acum">
+        <li><i class="l-actual"></i><strong>Este mes {{ acumulado.actual[-1]|clp }}</strong></li>
+        <li><i class="l-anterior"></i>Mes anterior {{ acumulado.anterior_al_dia|clp }} al día {{ acumulado.hoy }}</li>
+        {% if acumulado.ideal %}<li><i class="l-ideal"></i>Ritmo ideal {{ acumulado.ideal_al_dia|clp }}</li>{% endif %}
+      </ul>
+    {% else %}<p class="vacio">Aún no hay gastos en este mes para dibujar el acumulado.</p>{% endif %}
+  </section>
+
+  <div class="dos-columnas dash-par">
+    <section class="panel">
+      <h2>Gastos por categoría</h2>
+      {% if por_categoria %}
+        <div class="torta">
+          <div class="torta-lienzo"><canvas id="grafico-categorias" role="img" aria-label="Gasto del mes por categoría"></canvas></div>
+          <ul class="leyenda">
+            {% for c in por_categoria[:5] %}
+              <li><span class="punto" style="background: {{ c.color }}"></span><span class="g">{{ c.icono }} {{ c.nombre }}</span>
+                <span class="derecha">{{ (c.total * 100 // total_gastado_categorias) }} %</span></li>
+            {% endfor %}
+            {% if por_categoria|length > 5 %}<li class="sub">+ {{ por_categoria|length - 5 }} categorías más</li>{% endif %}
+          </ul>
+        </div>
+        <script id="datos-categorias" type="application/json">{{ por_categoria|tojson }}</script>
+      {% else %}
+        <p class="vacio">Aún no hay gastos este mes. Usa «+ Gasto» para registrar el primero.</p>
+      {% endif %}
+    </section>
+    <section class="panel">
+      <h2>Top 5 gastos del mes</h2>
+      {% if top_gastos %}
+      <ol class="top-gastos">
+        {% for m in top_gastos %}<li><span class="g">{{ m.descripcion or (m.categoria.nombre if m.categoria else 'Gasto') }}<small>{{ m.fecha|dia_mes }}{% if m.categoria %} · {{ m.categoria.nombre }}{% endif %}</small></span><b class="monto">{{ m.monto|clp }}</b></li>{% endfor %}
+      </ol>
+      {% else %}<p class="vacio">Aún no hay gastos este mes.</p>{% endif %}
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2>Próximos vencimientos <small>(10 días)</small></h2>
+    {% if vencimientos %}
+      <ul class="vencimientos">
+        {% for item in vencimientos %}
+        <li><span class="g"><strong>{{ item.nombre }}</strong><small>{{ item.fecha|dia_mes }}{% if item.estimado %} · monto estimado{% endif %}</small></span>
+          {% if item.vencido %}<span class="etiqueta-estado vencido">vencido</span>{% else %}<span></span>{% endif %}
+          <b class="monto">{{ item.monto|clp }}</b></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="vacio">No hay vencimientos en los próximos 10 días.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-label="Gasto por categoría principal">
+    <h2>Gasto de {{ mes|mes_nombre }} por categoría principal</h2>
+    {% if principales %}
+    <div class="grafico-principales" style="height: {{ 70 + principales|length * 34 }}px">
+      <canvas id="grafico-principales" role="img" aria-label="Gasto del mes por categoría principal"></canvas>
+    </div>
+    <script id="datos-principales" type="application/json">{{ principales_json|tojson }}</script>
+    <details class="ver-tabla">
+      <summary>Ver como tabla</summary>
+      <div class="tabla-scroll"><table class="tabla">
+        <thead><tr><th>Categoría</th><th class="num">Gastado</th><th class="num">Presupuesto</th><th class="num">%</th></tr></thead>
+        <tbody>
+        {% for p in principales %}
+          <tr><td>{{ p.categoria.icono }} {{ p.categoria.nombre }}</td><td class="num">{{ p.gastado|clp }}</td>
+            <td class="num">{{ p.presupuesto|clp if p.presupuesto else '—' }}</td><td class="num">{{ (p.pct ~ '%') if p.presupuesto else '—' }}</td></tr>
+          {% for s in p.subcategorias %}<tr class="sub"><td>&nbsp;&nbsp;↳ {{ s.categoria.nombre }}</td><td class="num">{{ s.gastado|clp }}</td><td class="num">{{ s.presupuesto|clp if s.presupuesto else '—' }}</td><td></td></tr>{% endfor %}
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </details>
+    <p class="ayuda"><a href="{{ url_for('presupuesto.index', mes=mes) }}">Definir o ver el presupuesto</a></p>
+    {% else %}
+      <p class="vacio">Aún no hay gastos ni presupuesto en este mes.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-label="Ahorro del mes">
+    <h2>Ahorro del mes</h2>
   {% if ahorro_guardado and ahorro_guardado.estado == 'omitido' %}
-    <span class="kpi-titulo">Sin ahorro este mes</span>
-    <strong>{{ e.ahorro_planificado|clp }}</strong>
-    <small>Los {{ ahorro_mensual|clp }} planificados volvieron a tu disponible.
-      <form method="post" action="{{ url_for('ahorro.deshacer', mes=mes) }}" class="en-linea"><button class="btn chico secundario con-ico" title="Volver a planificar" aria-label="Volver a planificar">{{ ico_btn('deshacer', 'Volver a planificar') }}</button></form></small>
+    <p><strong>Sin ahorro este mes ({{ e.ahorro_planificado|clp }})</strong></p>
+    <p class="sub">Los {{ ahorro_mensual|clp }} planificados volvieron a tu disponible.</p>
+    <form method="post" action="{{ url_for('ahorro.deshacer', mes=mes) }}" class="en-linea"><button class="btn chico secundario con-ico" title="Volver a planificar" aria-label="Volver a planificar">{{ ico_btn('deshacer', 'Volver a planificar') }}</button></form>
   {% elif ahorro_guardado %}
-    <span class="kpi-titulo">🔒 Ahorro guardado</span>
-    <strong>{{ e.ahorro_planificado|clp }}</strong>
-    <small>Enviado a {{ ahorro_guardado.movimiento.cuenta_destino.nombre }} el {{ ahorro_guardado.movimiento.fecha|fecha_corta }}{% if ahorro_guardado.monto != ahorro_mensual %} (planificado {{ ahorro_mensual|clp }}){% endif %}
-      <form method="post" action="{{ url_for('ahorro.deshacer', mes=mes) }}" class="en-linea"><button class="btn chico secundario con-ico" title="Deshacer" aria-label="Deshacer">{{ ico_btn('deshacer', 'Deshacer') }}</button></form></small>
+    <p><strong>🔒 Ahorro guardado: {{ e.ahorro_planificado|clp }}</strong></p>
+    <p class="sub">Enviado a {{ ahorro_guardado.movimiento.cuenta_destino.nombre }} el {{ ahorro_guardado.movimiento.fecha|fecha_corta }}{% if ahorro_guardado.monto != ahorro_mensual %} (planificado {{ ahorro_mensual|clp }}){% endif %}</p>
+    <form method="post" action="{{ url_for('ahorro.deshacer', mes=mes) }}" class="en-linea"><button class="btn chico secundario con-ico" title="Deshacer" aria-label="Deshacer">{{ ico_btn('deshacer', 'Deshacer') }}</button></form>
   {% else %}
-    <span class="kpi-titulo">− Ahorro planificado</span>
-    <strong>{{ e.ahorro_planificado|clp }}</strong>
-    <small>Se aparta cada mes <a href="{{ url_for('configuracion.seccion', clave='parametros') }}">cambiar</a></small>
+    <p><strong>Ahorro planificado: {{ e.ahorro_planificado|clp }}</strong></p>
+    <p class="sub">Se aparta cada mes · <a href="{{ url_for('configuracion.seccion', clave='parametros') }}">cambiar</a></p>
     {% if cuentas_ahorro and principal %}
     <details class="guardar-ahorro">
       <summary>🔒 Guardar ahorro</summary>
@@ -138,159 +173,130 @@
     <form method="post" action="{{ url_for('ahorro.omitir', mes=mes) }}" class="en-linea"><button class="btn chico secundario con-ico" title="No ahorrar este mes" aria-label="No ahorrar este mes">{{ ico_btn('prohibido', 'No ahorrar este mes') }}</button></form>
     {% endif %}
   {% endif %}
-  </article>
-</section>
+  </section>
 
-{% if ingresos_por_recibir %}
-<section class="panel">
-  <h2>Ingresos esperados este mes</h2>
-  <p class="ayuda">Cuentan como «esperados» hasta que los marques como recibidos.</p>
-  <ul class="lista">
-    {% for ip in ingresos_por_recibir %}
-    <li>
-      <div class="fila-info">
-        <strong>{{ ip.nombre }}</strong>
-        <span class="sub">esperado el {{ fecha_ingreso_esperado[ip.id]|fecha_corta }} · {{ ip.cuenta.nombre if ip.cuenta else '' }}</span>
-      </div>
-      <form method="post" action="{{ url_for('movimientos.recibir_ingreso', id=ip.id) }}" class="en-linea formulario-chico">
-        <input type="text" inputmode="numeric" data-miles name="monto" value="{{ ip.monto|miles }}" aria-label="Monto recibido" required>
-        <input type="date" name="fecha" value="{{ hoy.isoformat() }}" aria-label="Fecha en que lo recibiste" required>
-        <label class="mes-afecta">Afecta a <input type="month" name="mes" value="{{ mes }}" data-mes-afecta="ingreso" aria-label="Mes que afecta" required></label>
-        <input type="hidden" name="cuenta_id" value="{{ ip.cuenta_id }}">
-        <button class="btn-icono primario" title="Marcar como recibido" aria-label="Marcar como recibido">{{ icono('pagar') }}</button>
-      </form>
-    </li>
-    {% endfor %}
-  </ul>
-</section>
-{% endif %}
-
-{% if resumenes_tarjetas %}
-<section class="panel">
-  <h2>Pagar la tarjeta antes del cierre</h2>
-  {% for r in resumenes_tarjetas %}
-  <div class="bloque-tarjeta {{ 'aviso-cierre' if r.hay_aviso }}">
-    <div class="fila-info"><strong>💳 {{ r.tarjeta.nombre }}</strong></div>
-    {% if r.sin_cierre %}
-      <p class="ayuda">Esta tarjeta no tiene día de cierre: <a href="{{ url_for('configuracion.seccion', clave='tarjetas', editar=r.tarjeta.id) }}">agrégalo</a> para saber cuándo pagar.</p>
-    {% else %}
-      {% if r.hay_aviso %}
-        <p class="aviso-texto"><strong>⏰ Paga {{ r.por_pagar|clp }} antes del {{ r.cierre|fecha_corta }}{% if r.dias_para_cierre > 0 %} (en {{ r.dias_para_cierre }} día{{ '' if r.dias_para_cierre == 1 else 's' }}){% else %} (hoy cierra){% endif %} para que no se facture.</strong></p>
-      {% endif %}
-      <ul class="lista">
-        <li><div class="fila-info"><span>Compras al contado del ciclo</span>
-            <span class="sub">cierra el {{ r.cierre|fecha_corta }}{% if r.dias_para_cierre > 0 %} · en {{ r.dias_para_cierre }} día{{ '' if r.dias_para_cierre == 1 else 's' }}{% else %} · hoy{% endif %}</span></div>
-          <span class="derecha">{{ r.total_contado|clp }}</span></li>
-        <li><div class="fila-info"><strong>Por pagar antes del cierre</strong></div>
-          <span class="derecha"><strong>{{ r.por_pagar|clp }}</strong></span></li>
+  <section class="panel" aria-label="Ingreso extra">
+    <h2>Ingreso extra · {{ total_extra|clp }}</h2>
+    <p class="ayuda">Lo recibido en {{ mes|mes_nombre }} fuera de tus ingresos programados (transferencias, otros ingresos).</p>
+    {% if ingresos_extra %}
+      <ul class="sub-cat">
+        {% for m in ingresos_extra[:3] %}<li>{{ m.fecha|dia_mes }} · {{ m.descripcion or m.categoria.nombre }} <span class="derecha">{{ m.monto|clp }}</span></li>{% endfor %}
+        {% if ingresos_extra|length > 3 %}<li class="sub">+ {{ ingresos_extra|length - 3 }} más (ver en Movimientos)</li>{% endif %}
       </ul>
-      {% if principal and r.por_pagar %}
-        {% set sobra = saldo_principal - r.por_pagar %}
-        <p class="sub">Tu cuenta principal tiene {{ saldo_principal|clp }}:
-          {% if sobra >= 0 %}<span class="pos">te sobran {{ sobra|clp }}</span> después de pagar.
-          {% else %}<span class="neg">te faltan {{ (-sobra)|clp }}</span>. <a href="{{ url_for('movimientos.nuevo', tipo='transferencia', monto=-sobra) }}">Transferir desde un ahorro</a>{% endif %}</p>
-      {% endif %}
-    {% endif %}
-    <p class="sub"><a href="{{ url_for('tarjetas.index', t=r.tarjeta.id) }}">Ver detalle y pagar</a></p>
-  </div>
-  {% endfor %}
-</section>
-{% endif %}
-
-<div class="dos-columnas">
-  <section class="panel">
-    <h2>Gasto del mes por categoría</h2>
-    {% if por_categoria %}
-      <div class="torta">
-        <div class="torta-lienzo"><canvas id="grafico-categorias" role="img" aria-label="Gasto del mes por categoría"></canvas></div>
-        <ul class="leyenda">
-          {% for c in por_categoria[:5] %}
-            <li><span class="punto" style="background: {{ c.color }}"></span>{{ c.icono }} {{ c.nombre }}
-              <span class="derecha">{{ c.total|clp }} <small>({{ (c.total * 100 // total_gastado_categorias) }}%)</small></span></li>
-          {% endfor %}
-          {% if por_categoria|length > 5 %}<li class="sub">+ {{ por_categoria|length - 5 }} categorías más</li>{% endif %}
-        </ul>
-      </div>
-      <script id="datos-categorias" type="application/json">{{ por_categoria|tojson }}</script>
-    {% else %}
-      <p class="vacio">Aún no hay gastos este mes. Usa «+ Gasto» para registrar el primero.</p>
     {% endif %}
   </section>
 
+  {% if ingresos_por_recibir %}
   <section class="panel">
-    <h2>Próximos vencimientos <small>(10 días)</small></h2>
-    {% if vencimientos %}
+    <h2>Ingresos esperados este mes</h2>
+    <p class="ayuda">Cuentan como «esperados» hasta que los marques como recibidos.</p>
+    <ul class="lista">
+      {% for ip in ingresos_por_recibir %}
+      <li>
+        <div class="fila-info">
+          <strong>{{ ip.nombre }}</strong>
+          <span class="sub">esperado el {{ fecha_ingreso_esperado[ip.id]|fecha_corta }} · {{ ip.cuenta.nombre if ip.cuenta else '' }}</span>
+        </div>
+        <form method="post" action="{{ url_for('movimientos.recibir_ingreso', id=ip.id) }}" class="en-linea formulario-chico">
+          <input type="text" inputmode="numeric" data-miles name="monto" value="{{ ip.monto|miles }}" aria-label="Monto recibido" required>
+          <input type="date" name="fecha" value="{{ hoy.isoformat() }}" aria-label="Fecha en que lo recibiste" required>
+          <label class="mes-afecta">Afecta a <input type="month" name="mes" value="{{ mes }}" data-mes-afecta="ingreso" aria-label="Mes que afecta" required></label>
+          <input type="hidden" name="cuenta_id" value="{{ ip.cuenta_id }}">
+          <button class="btn-icono primario" title="Marcar como recibido" aria-label="Marcar como recibido">{{ icono('pagar') }}</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if resumenes_tarjetas %}
+  <section class="panel">
+    <h2>Pagar la tarjeta antes del cierre</h2>
+    {% for r in resumenes_tarjetas %}
+    <div class="bloque-tarjeta {{ 'aviso-cierre' if r.hay_aviso }}">
+      <div class="fila-info"><strong>💳 {{ r.tarjeta.nombre }}</strong></div>
+      {% if r.sin_cierre %}
+        <p class="ayuda">Esta tarjeta no tiene día de cierre: <a href="{{ url_for('configuracion.seccion', clave='tarjetas', editar=r.tarjeta.id) }}">agrégalo</a> para saber cuándo pagar.</p>
+      {% else %}
+        {% if r.hay_aviso %}
+          <p class="aviso-texto"><strong>⏰ Paga {{ r.por_pagar|clp }} antes del {{ r.cierre|fecha_corta }}{% if r.dias_para_cierre > 0 %} (en {{ r.dias_para_cierre }} día{{ '' if r.dias_para_cierre == 1 else 's' }}){% else %} (hoy cierra){% endif %} para que no se facture.</strong></p>
+        {% endif %}
+        <ul class="lista">
+          <li><div class="fila-info"><span>Compras al contado del ciclo</span>
+              <span class="sub">cierra el {{ r.cierre|fecha_corta }}{% if r.dias_para_cierre > 0 %} · en {{ r.dias_para_cierre }} día{{ '' if r.dias_para_cierre == 1 else 's' }}{% else %} · hoy{% endif %}</span></div>
+            <span class="derecha">{{ r.total_contado|clp }}</span></li>
+          <li><div class="fila-info"><strong>Por pagar antes del cierre</strong></div>
+            <span class="derecha"><strong>{{ r.por_pagar|clp }}</strong></span></li>
+        </ul>
+        {% if principal and r.por_pagar %}
+          {% set sobra = saldo_principal - r.por_pagar %}
+          <p class="sub">Tu cuenta principal tiene {{ saldo_principal|clp }}:
+            {% if sobra >= 0 %}<span class="pos">te sobran {{ sobra|clp }}</span> después de pagar.
+            {% else %}<span class="neg">te faltan {{ (-sobra)|clp }}</span>. <a href="{{ url_for('movimientos.nuevo', tipo='transferencia', monto=-sobra) }}">Transferir desde un ahorro</a>{% endif %}</p>
+        {% endif %}
+      {% endif %}
+      <p class="sub"><a href="{{ url_for('tarjetas.index', t=r.tarjeta.id) }}">Ver detalle y pagar</a></p>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <div class="dos-columnas dash-par">
+    <section class="panel">
+      <h2>Cuentas</h2>
       <ul class="lista">
-        {% for item in vencimientos %}
+        {% for c in cuentas|sort(attribute='nombre') %}
+        <li>
+          <div class="fila-info"><strong>{{ c.nombre }}</strong><span class="sub">{{ c.tipo }}</span></div>
+          <span class="derecha">{{ monto(cuentas_resumen.saldos[c.id]) }}</span>
+        </li>
+        {% else %}
+        <li class="vacio">Aún no hay cuentas. <a href="{{ url_for('configuracion.seccion', clave='cuentas') }}">Agrega la primera</a>.</li>
+        {% endfor %}
+      </ul>
+      <p class="pie-panel">Ahorro acumulado: <strong>{{ cuentas_resumen.ahorro_total|clp }}</strong></p>
+      {% if deuda_tarjetas %}
+        <p class="pie-panel">Deuda en tarjetas (estimada): <strong>{{ deuda_tarjetas|clp }}</strong>
+          <a href="{{ url_for('tarjetas.index') }}">ver</a></p>
+      {% endif %}
+      {% if creditos %}
+        <p class="pie-panel">Deuda en créditos ({{ creditos }}): <strong>{{ deuda_creditos|clp }}</strong>
+          <a href="{{ url_for('configuracion.seccion', clave='creditos') }}">ver</a></p>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <h2>Últimos movimientos</h2>
+      {% if ultimos %}
+      <ul class="lista">
+        {% for m in ultimos %}
         <li>
           <div class="fila-info">
-            <strong>{{ item.nombre }}</strong>
-            <span class="sub">{% if item.vencido %}<span class="etiqueta-estado vencido">vencido</span> {% endif %}{{ item.fecha|dia_mes }}{% if item.estimado %} · monto estimado{% endif %}</span>
+            <strong>{{ m.categoria.icono ~ ' ' if m.categoria }}{{ m.descripcion }}</strong>
+            <span class="sub">{{ m.fecha|dia_mes }} · {% if m.tarjeta and not m.cuenta %}💳 {{ m.tarjeta.nombre }}{% else %}{{ m.cuenta.nombre if m.cuenta }}{{ ' → ' ~ m.cuenta_destino.nombre if m.cuenta_destino }}{% endif %}</span>
           </div>
-          <span class="derecha">{{ item.monto|clp }}</span>
+          <span class="derecha">
+            {% if m.tipo == 'ingreso' %}{{ monto(m.monto, True) }}
+            {% elif m.tipo == 'gasto' %}{{ monto(-m.monto) }}
+            {% else %}<span class="monto neutro">{{ m.monto|clp }}</span>{% endif %}
+          </span>
         </li>
         {% endfor %}
       </ul>
-    {% else %}
-      <p class="vacio">No hay vencimientos en los próximos 10 días.</p>
-    {% endif %}
-  </section>
-</div>
-
-<div class="dos-columnas">
-  <section class="panel">
-    <h2>Cuentas</h2>
-    <ul class="lista">
-      {% for c in cuentas|sort(attribute='nombre') %}
-      <li>
-        <div class="fila-info"><strong>{{ c.nombre }}</strong><span class="sub">{{ c.tipo }}</span></div>
-        <span class="derecha">{{ monto(cuentas_resumen.saldos[c.id]) }}</span>
-      </li>
+      <p class="pie-panel"><a href="{{ url_for('movimientos.lista') }}">Ver todos</a></p>
       {% else %}
-      <li class="vacio">Aún no hay cuentas. <a href="{{ url_for('configuracion.seccion', clave='cuentas') }}">Agrega la primera</a>.</li>
-      {% endfor %}
-    </ul>
-    <p class="pie-panel">Ahorro acumulado: <strong>{{ cuentas_resumen.ahorro_total|clp }}</strong></p>
-    {% if deuda_tarjetas %}
-      <p class="pie-panel">Deuda en tarjetas (estimada): <strong>{{ deuda_tarjetas|clp }}</strong>
-        <a href="{{ url_for('tarjetas.index') }}">ver</a></p>
-    {% endif %}
-    {% if creditos %}
-      <p class="pie-panel">Deuda en créditos ({{ creditos }}): <strong>{{ deuda_creditos|clp }}</strong>
-        <a href="{{ url_for('configuracion.seccion', clave='creditos') }}">ver</a></p>
-    {% endif %}
-  </section>
-
-  <section class="panel">
-    <h2>Últimos movimientos</h2>
-    {% if ultimos %}
-    <ul class="lista">
-      {% for m in ultimos %}
-      <li>
-        <div class="fila-info">
-          <strong>{{ m.categoria.icono ~ ' ' if m.categoria }}{{ m.descripcion }}</strong>
-          <span class="sub">{{ m.fecha|dia_mes }} · {% if m.tarjeta and not m.cuenta %}💳 {{ m.tarjeta.nombre }}{% else %}{{ m.cuenta.nombre if m.cuenta }}{{ ' → ' ~ m.cuenta_destino.nombre if m.cuenta_destino }}{% endif %}</span>
-        </div>
-        <span class="derecha">
-          {% if m.tipo == 'ingreso' %}{{ monto(m.monto, True) }}
-          {% elif m.tipo == 'gasto' %}{{ monto(-m.monto) }}
-          {% else %}<span class="monto neutro">{{ m.monto|clp }}</span>{% endif %}
-        </span>
-      </li>
-      {% endfor %}
-    </ul>
-    <p class="pie-panel"><a href="{{ url_for('movimientos.lista') }}">Ver todos</a></p>
-    {% else %}
-      <p class="vacio">Aún no hay movimientos.</p>
-    {% endif %}
-  </section>
+        <p class="vacio">Aún no hay movimientos.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
 </div>
 {% endblock %}
 
 {% block scripts %}
-{% if por_categoria or principales %}
 <script src="{{ url_for('static', filename='js/chart.umd.js') }}"></script>
+{% if acumulado.actual %}<script src="{{ url_for('static', filename='js/acumulado.js') }}"></script>{% endif %}
 {% if por_categoria %}<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>{% endif %}
 {% if principales %}<script src="{{ url_for('static', filename='js/categorias_principales.js') }}"></script>{% endif %}
-{% endif %}
 {% endblock %}

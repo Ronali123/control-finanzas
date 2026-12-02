@@ -6,8 +6,7 @@
   if (!lienzo || !datosEl || typeof Chart === 'undefined') return;
 
   var datos = JSON.parse(datosEl.textContent);
-  var estilos = getComputedStyle(document.documentElement);
-  var borde = estilos.getPropertyValue('--superficie').trim() || '#fff';
+  var borde = window.colorDe('--superficie');
   var formato = new Intl.NumberFormat('es-CL');
 
   new Chart(lienzo, {

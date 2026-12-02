@@ -42,7 +42,7 @@ def test_el_dashboard_muestra_saldo_en_banco_y_las_categorias_principales(client
     _gasto(base["principal"], base["supermercado"], 20_000)
     db.session.commit()
     html = client.get("/").get_data(as_text=True)
-    assert "Saldo en banco" in html and "Disponible por día" not in html
+    assert "Saldo en banco" in html and "Disponible por día" in html
     assert "por categoría principal" in html and "grafico-principales" in html
     otro = client.get("/?mes=2026-08").get_data(as_text=True)
     assert "solo se muestra para el mes en curso" in otro and "Aún no hay gastos ni presupuesto" in otro

@@ -36,12 +36,14 @@
 
   // --- registro rápido: botón flotante + diálogo ---
   var dialogo = document.getElementById('dialogo-rapido');
-  var abrir = document.getElementById('abrir-rapido');
-  if (dialogo && abrir) {
-    abrir.addEventListener('click', function () {
-      dialogo.showModal();
-      var monto = document.getElementById('rapido-monto');
-      if (monto) monto.focus();
+  var abridores = document.querySelectorAll('#abrir-rapido, [data-abrir-rapido]');
+  if (dialogo && abridores.length) {
+    abridores.forEach(function (abrir) {
+      abrir.addEventListener('click', function () {
+        dialogo.showModal();
+        var monto = document.getElementById('rapido-monto');
+        if (monto) monto.focus();
+      });
     });
     document.getElementById('cerrar-rapido').addEventListener('click', function () { dialogo.close(); });
     dialogo.addEventListener('click', function (e) {
