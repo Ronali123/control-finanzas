@@ -5,7 +5,6 @@ from pathlib import Path
 
 from flask import Flask, Response, redirect, request, session, url_for
 from sqlalchemy import func
-from sqlalchemy.pool import NullPool
 
 from .db import db
 
@@ -33,11 +32,15 @@ def crear_app(config: dict | None = None) -> Flask:
         RESPALDOS_DIR=str(RAIZ / "data" / "respaldos"),
     )
     if url_nube:
-        # En la nube (Supabase/Postgres): sin archivos locales. Cada visita abre y cierra su conexión (el pooler de Supabase
-        # las reparte), por eso no se mantiene un pool propio.
+        # En la nube (Supabase/Postgres): sin archivos locales. Se reutiliza la conexión mientras el servidor esté despierto
+        # (abrir una nueva en cada visita cuesta ~0,3 s); se verifica antes de usarla y se renueva cada 4 minutos para que
+        # nunca quede una conexión muerta. El pooler de Supabase reparte las conexiones reales.
         app.config.update(
             SQLALCHEMY_DATABASE_URI=url_nube, DB_ARCHIVO=None,
-            SQLALCHEMY_ENGINE_OPTIONS={"poolclass": NullPool, "connect_args": {"prepare_threshold": None}},  # el pooler de Supabase no admite sentencias preparadas
+            SQLALCHEMY_ENGINE_OPTIONS={
+                "pool_size": 1, "max_overflow": 4, "pool_pre_ping": True, "pool_recycle": 240,
+                "connect_args": {"prepare_threshold": None},  # el pooler de Supabase no admite sentencias preparadas
+            },
         )
     else:
         (RAIZ / "data").mkdir(exist_ok=True)
