@@ -447,3 +447,26 @@ details.lista-gastos[open] > summary { margin-bottom: .8rem; }
   .pago-fila .btn { min-height: 48px; }
 }
 .tabla tr.fila-pago .pago-fila input[data-miles] { width: 100%; text-align: left; }
+
+/* ---------- Tarjetas (maqueta B): cupo y ciclo a la izquierda; compras, pago y pagos a la derecha ---------- */
+.tarj-cols { display: flex; gap: 1rem; align-items: flex-start; }
+.tarj-izq { width: 480px; flex: none; }
+.tarj-der { flex: 1; min-width: 0; }
+.tarj-gran { margin: 0 0 .5rem; }
+.tarj-gran strong { font-size: 2.1rem; font-variant-numeric: tabular-nums; }
+.uso.grande { height: 18px; border-radius: 99px; }
+.uso.grande i { border-radius: 99px; }
+.leyenda-cupo { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin: .4rem 0 0; font-size: .9rem; }
+.panel.caducado { border-color: var(--urgente); }
+.ciclo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .8rem; }
+.ciclo li { display: flex; gap: .7rem; align-items: flex-start; }
+.ciclo li > i { width: 14px; height: 14px; border-radius: 50%; background: var(--tinta-suave); margin-top: .3rem; flex: none; }
+.ciclo li.hecho > i { background: var(--ok); }
+.ciclo li.hoy > i { background: var(--acento-tinta); }
+.cuotas-lista { list-style: none; margin: 0; padding: 0; }
+.cuotas-lista li { padding: .6rem 0; border-top: 1px solid var(--borde); display: flex; flex-direction: column; gap: .3rem; }
+.cuotas-lista li:first-child { border-top: 0; }
+.cuotas-lista .fila-mov-linea { align-items: center; }
+@media (max-width: 1000px) { .tarj-cols { flex-direction: column; } .tarj-izq, .tarj-der { width: 100%; } .tarj-gran strong { font-size: 1.8rem; } }
+.tarj-der .proyeccion li { grid-template-columns: 1fr auto; }
+@media (max-width: 760px) { .tarj-der .proyeccion li { grid-template-columns: 1fr auto; } .tarj-der .tabla td, .tarj-der .tabla th { padding-inline: .35rem; } }
