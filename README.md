@@ -108,7 +108,7 @@ Se activa con la variable de entorno `DATABASE_URL` (cadena de conexión del *po
   - La sesión dura 90 días en cada dispositivo; el botón «Salir» del menú la cierra. Si cambias la contraseña, las sesiones abiertas se cierran.
   - En la nube hay que definir también `SECRET_KEY` (frase larga y aleatoria); sin ella la aplicación no arranca.
 - Traspaso de datos: `traspasar_a_supabase.py` copia `data/finanzas.db` a Supabase (pide la cadena en campo oculto, no duplica, activa RLS y verifica conteos). Ya se ejecutó una vez.
-- Publicación en Vercel: `api/index.py` (entrada WSGI) + `vercel.json` (todo se reenvía a Flask) + `.vercelignore`. Variables de entorno en Vercel: `DATABASE_URL` (Transaction pooler, puerto 6543), `SECRET_KEY` (texto largo al azar) y `APP_PASSWORD_HASH` (se genera con `generar_contrasena.py`).
+- Publicación en Vercel: `index.py` en la raíz (entrada WSGI que Vercel detecta sola; no usar `vercel.json` con reenvíos, pierde la ruta original) + `.vercelignore`. Variables de entorno en Vercel: `DATABASE_URL` (Transaction pooler, puerto 6543), `SECRET_KEY` (texto largo al azar) y `APP_PASSWORD_HASH` (se genera con `generar_contrasena.py`).
 - Pendiente: app instalable (PWA).
 
 ## Categorías generales y subcategorías
