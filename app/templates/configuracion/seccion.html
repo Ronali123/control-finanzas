@@ -24,13 +24,14 @@
   {% if not s.solo_formulario %}
     {% if filas %}
     <div class="tabla-scroll no-modal">
-    <table class="tabla">
+    <table class="tabla apilada">
       <thead><tr>{% for col in s.columnas %}<th>{{ col }}</th>{% endfor %}<th></th></tr></thead>
       <tbody>
       {% for f in filas %}
         <tr class="{{ 'inactivo' if not f.activo }}">
           {% for celda in f.celdas %}
-            {% if celda is string %}<td>{{ celda }}</td>{% else %}<td class="{{ celda[1] }}">{{ celda[0] }}</td>{% endif %}
+            {% set etq = s.columnas[loop.index0] if not loop.first else '' %}
+            {% if celda is string %}<td{% if etq %} data-etq="{{ etq }}: "{% endif %}>{{ celda }}</td>{% else %}<td class="{{ celda[1] }}"{% if etq %} data-etq="{{ etq }}: "{% endif %}>{{ celda[0] }}</td>{% endif %}
           {% endfor %}
           <td class="acciones-fila">
             {% if f.sub_de %}<a class="btn chico secundario con-ico" href="{{ url_for('configuracion.seccion', clave=s.clave, padre=f.sub_de) }}" data-modal title="Agregar subcategoría" aria-label="Agregar subcategoría">{{ ico_btn('mas', 'Subcategoría') }}</a>{% endif %}

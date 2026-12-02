@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Ícono provisional de Control GM (idea A: símbolo $). Colores = paleta Pizarra (claro) de tokens.css: riel y marca.
+     Para cambiar el ícono edita ESTE archivo y ejecuta scripts/generar_iconos.py. Conserva los ids "fondo" y "glifo". -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect id="fondo" width="512" height="512" rx="112" fill="#263445"/>
+  <g id="glifo">
+    <path d="M330 190C330 150 292 130 256 130C214 130 184 152 184 190C184 230 224 244 256 256C292 268 332 282 332 326C332 366 296 386 256 386C216 386 180 366 180 322" fill="none" stroke="#67d4ec" stroke-width="34" stroke-linecap="round"/>
+    <path d="M256 92V420" fill="none" stroke="#67d4ec" stroke-width="30" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -113,7 +113,7 @@ def cargar(hoy: date) -> None:
     db.session.commit()
 
     # --- tarjeta: compras (con cuotas) y un pago, según el día de cierre ---
-    cierre_previo = tarjetas.cierre_anterior(tarjeta, hoy) or hoy - timedelta(days=30)
+    cierre_previo = tarjetas.resumen_tarjeta(tarjeta, hoy).cierre_anterior or hoy - timedelta(days=30)  # cierre anterior de la tarjeta
     compra_previa = cierre_previo - timedelta(days=5)
     for fecha, descripcion, categoria, monto, cuotas, valor in [
         (compra_previa, "Notebook", "Hogar", 600_000, 6, 100_000),

@@ -67,6 +67,7 @@
         <li><i class="l-anterior"></i>Mes anterior {{ acumulado.anterior_al_dia|clp }} al día {{ acumulado.hoy }}</li>
         {% if acumulado.ideal %}<li><i class="l-ideal"></i>Ritmo ideal {{ acumulado.ideal_al_dia|clp }}</li>{% endif %}
       </ul>
+      <p class="ayuda">«Este mes» suma todo lo gastado, incluidas las compras con tarjeta. «Gastado hasta hoy» (panel izquierdo) cuenta solo el dinero que ya salió de tus cuentas, por eso pueden diferir.</p>
     {% else %}<p class="vacio">Aún no hay gastos en este mes para dibujar el acumulado.</p>{% endif %}
   </section>
 
@@ -77,11 +78,11 @@
         <div class="torta">
           <div class="torta-lienzo"><canvas id="grafico-categorias" role="img" aria-label="Gasto del mes por categoría"></canvas></div>
           <ul class="leyenda">
-            {% for c in por_categoria[:5] %}
+            {% for c in por_categoria[:7] %}
               <li><span class="punto" style="background: {{ c.color }}"></span><span class="g">{{ c.icono }} {{ c.nombre }}</span>
                 <span class="derecha">{{ (c.total * 100 // total_gastado_categorias) }} %</span></li>
             {% endfor %}
-            {% if por_categoria|length > 5 %}<li class="sub">+ {{ por_categoria|length - 5 }} categorías más</li>{% endif %}
+            {% if por_categoria|length > 7 %}<li class="sub">+ {{ por_categoria|length - 7 }} categorías más</li>{% endif %}
           </ul>
         </div>
         <script id="datos-categorias" type="application/json">{{ por_categoria|tojson }}</script>

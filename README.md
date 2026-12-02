@@ -215,3 +215,19 @@ Todos los colores de la interfaz viven en **un solo archivo: `app/static/css/tok
 
 ## Dashboard (maqueta B)
 Panel izquierdo fijo con el resumen (disponible real, disponible por día, semáforo, ingresos, gastado, comprometido, ahorro planificado, saldo en banco y «+ Gasto») y, a la derecha, el detalle: alertas, gasto acumulado (este mes vs mes anterior vs ritmo ideal), gastos por categoría, top 5 gastos, próximos vencimientos y lo demás del mes. En el teléfono todo va en una sola columna y el menú se abre con ☰. Los datos nuevos salen de `app/services/resumen_dashboard.py` (solo lectura; no cambia reglas de negocio). La pantalla «Reportes» es un acceso en el menú; sus cálculos llegan en la Fase 4.
+
+## Instalar como app (PWA)
+La app es instalable desde el navegador: en Chrome/Edge (Windows y Android) usa «Instalar app» o «Agregar a la pantalla de inicio»; en iPhone, Compartir → «Agregar a inicio». Piezas (blueprint `pwa`, sin contraseña porque el navegador las pide antes de iniciar sesión y no llevan datos): `/manifest.webmanifest`, `/sw.js` y `/sin-conexion`.
+- El **service worker nunca guarda páginas ni datos financieros**: para `/static/` usa red primero (con copia de respaldo), las navegaciones van siempre a la red y, si falla, muestra `/sin-conexion` con un botón «Reintentar». Si cambias esa página, sube `VERSION_SW` en `app/routes/pwa.py`.
+- Los colores del manifiesto (`theme_color` y `background_color`) son hex porque es JSON, no CSS: son los valores claros de `--riel` y `--fondo` de `tokens.css` (una prueba verifica que coincidan). Es el único caso con hex fuera de `tokens.css`.
+- **Cambiar el ícono:** edita `app/static/img/icono.svg` (conserva los ids `fondo` y `glifo`) y ejecuta `python scripts/generar_iconos.py` (necesita Playwright y Chrome); regenera `icono-192.png`, `icono-512.png`, `icono-maskable-512.png` y `apple-touch-icon.png`. El ícono actual es provisional (idea A de las maquetas `fin-icono-*`).
+
+## Instalar en Windows (.exe)
+Una ventana de escritorio (pywebview / WebView2) que abre la app publicada. Todo vive en `escritorio/`; sus dependencias están en `escritorio/requirements-escritorio.txt` (NO en el `requirements.txt` de la app, que instala Vercel).
+- **Compilar:** `powershell -File escritorio\build.ps1` (crea `escritorio\.venv`, regenera el ícono, empaqueta con PyInstaller y compila con Inno Setup 6). Deja `dist\ControlFinanzas-Setup-<versión>.exe`. La versión está en `escritorio/version.txt`. `-SinInstalador` deja solo la carpeta ejecutable; `-Prueba` compila la variante de prueba.
+- **Instalar:** ejecuta el `.exe` (por usuario, sin administrador; se instala en `%LOCALAPPDATA%\Programs\ControlFinanzas`, con acceso en Inicio y, si quieres, en el Escritorio). Para actualizar, ejecuta el instalador nuevo encima. Desinstalar no borra datos (la app no guarda datos financieros en el equipo; solo el perfil de la ventana en `%LOCALAPPDATA%\ControlFinanzas`, que mantiene la sesión de 90 días).
+- **SmartScreen:** como el instalador no está firmado, Windows puede avisar «Windows protegió su PC / editor desconocido»: pulsa **Más información → Ejecutar de todas formas**.
+- **Cambiar la dirección:** variable de entorno `FINANZAS_URL`, o un archivo `escritorio.json` junto a `ControlFinanzas.exe` con `{"url": "https://mi-direccion"}`. Por defecto abre `https://control-finanzas-dc.vercel.app`.
+- **Cambiar el ícono:** edita `app/static/img/icono.svg` y vuelve a ejecutar `build.ps1` (genera los PNG de la PWA y `escritorio/finanzas.ico`).
+- **Verificar sin tocar tu instalación:** `escritorio\build.ps1 -Prueba` y luego `escritorio\verificar_instalador.ps1`: instala la variante de prueba (otro AppId y carpeta) en una carpeta temporal, abre la app contra un servidor local, comprueba ventana, ausencia de consola e instancia única, y desinstala.
+- Sin conexión, la ventana muestra una página local «Sin conexión» con botón «Reintentar»; los enlaces a otros sitios se abren en el navegador.

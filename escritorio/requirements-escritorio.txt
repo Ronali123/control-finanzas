@@ -1,0 +1,4 @@
+# Dependencias SOLO del instalador de escritorio (Windows). NO van en el requirements.txt de la app (Vercel lo instala).
+pywebview>=5.3
+pyinstaller>=6.10
+pillow>=10.4

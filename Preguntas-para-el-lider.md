@@ -7,3 +7,7 @@
 - Fase B: sobre fondo oscuro del panel uso --riel-texto para las cifras (no existe un «blanco puro» en la paleta). Alternativa: añadir un token --sobre-riel.
 - Fase B: seed.py está desactualizado (usa tarjetas.cierre_anterior, que ya no existe); para las capturas lo esquivé sin tocarlo. Conviene que alguien lo repare.
 - Fase B: el botón flotante «+ Gasto» se oculta en el Dashboard de escritorio (el panel izquierdo trae el suyo); en las demás pantallas y en el teléfono sigue.
+- Maquetas rondas 2 a 7: el marco del telefono crece mas de 844 px para mostrar TODO el contenido (excepto la variante con el menu lateral abierto, que queda fija en 844). Alternativa: recortar a 844 y perder contenido.
+- Ronda 4 Tarjetas: datos de demo inventados pero coherentes (cupo 3.500.000, facturado 612.400, no facturado 869.900, caducado 120.500, tasa 2,25 % rotulada como estimacion). Alternativa: otros montos.
+- Ronda 6 Ahorro: Copec Pay se muestra como cuenta de ahorro/billetera; Fondo mutuo y Deposito a plazo como 'otros bancos' anotados a mano. Alternativa: tratarlos como metas.
+- Instalable Fase A/B: icono A (simbolo $) provisional; mutex de instancia unica derivado de la carpeta de instalacion; direccion configurable con escritorio.json. Solo se instalo y verifico la variante de PRUEBA; el instalador real del usuario NO se instalo.

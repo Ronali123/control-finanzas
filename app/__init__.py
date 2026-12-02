@@ -65,8 +65,8 @@ def crear_app(config: dict | None = None) -> Flask:
     db.init_app(app)
     from . import models  # noqa: F401  (registra las tablas)
 
-    from .routes import acceso, ahorro, configuracion, dashboard, movimientos, presupuesto, programados, respaldos, tarjetas
-    for modulo in (acceso, dashboard, movimientos, programados, tarjetas, presupuesto, ahorro, configuracion, respaldos):
+    from .routes import acceso, ahorro, configuracion, dashboard, movimientos, presupuesto, programados, pwa, respaldos, tarjetas
+    for modulo in (acceso, dashboard, movimientos, programados, tarjetas, presupuesto, ahorro, configuracion, respaldos, pwa):
         app.register_blueprint(modulo.bp)
     _exigir_ingreso(app)
 
@@ -83,10 +83,10 @@ def crear_app(config: dict | None = None) -> Flask:
 
 
 def _exigir_ingreso(app: Flask) -> None:
-    """Todas las páginas piden la contraseña, salvo la de ingreso y los archivos estáticos (css/js)."""
+    """Todas las páginas piden la contraseña, salvo la de ingreso, los archivos estáticos (css/js) y los tres archivos de la app instalable (manifiesto, service worker, sin conexión)."""
     from .services import acceso
 
-    LIBRES = {None, "static", "acceso.ingresar"}
+    LIBRES = {None, "static", "acceso.ingresar", "pwa.manifest", "pwa.sw", "pwa.sin_conexion"}
 
     @app.before_request
     def exigir_ingreso():

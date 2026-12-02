@@ -1,4 +1,8 @@
-"""La paleta vive SOLO en app/static/css/tokens.css: ningún otro CSS, JS propio ni plantilla escribe colores sueltos."""
+"""La paleta vive SOLO en app/static/css/tokens.css: ningún otro CSS, JS propio ni plantilla escribe colores sueltos.
+
+Única excepción documentada: el valor inicial de un <input type="color"> (app/templates/_macros.html, color por defecto de una
+categoría nueva). Es un dato que se guarda en la base de datos, no un color de la interfaz.
+Los hex del manifiesto de la app instalable (app/routes/pwa.py) son JSON y se verifican contra tokens.css en tests/test_pwa.py."""
 import re
 from pathlib import Path
 
@@ -53,3 +57,9 @@ def test_las_variables_usadas_existen_en_tokens_o_en_styles():
         usadas |= set(re.findall(r"var\((--[a-z0-9-]+)", ruta.read_text(encoding="utf-8")))
         usadas |= set(re.findall(r"colorDe\('(--[a-z0-9-]+)'\)", ruta.read_text(encoding="utf-8")))
     assert not (usadas - definidas), f"Variables sin definir: {sorted(usadas - definidas)}"
+
+
+def test_la_unica_excepcion_es_el_color_por_defecto_de_categoria():
+    lineas = [(r.relative_to(RAIZ).as_posix(), n) for r in _archivos() for n, l in enumerate(r.read_text(encoding="utf-8").splitlines(), 1)
+              if 'type="color"' in l and HEX.search(l)]
+    assert [a for a, _ in lineas] == ["templates/_macros.html"], lineas

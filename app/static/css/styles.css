@@ -78,7 +78,7 @@ small, .sub { color: var(--tinta-suave); font-size: .82rem; }
 
 /* dashboard */
 .torta { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
-.torta-lienzo { width: 170px; height: 170px; flex: none; position: relative; }
+.torta-lienzo { width: 210px; height: 210px; flex: none; position: relative; }
 .torta .leyenda { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 180px; }
 .leyenda li { display: flex; gap: .4rem; align-items: center; padding: .25rem 0; font-size: .9rem; }
 .punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: .35rem; flex: none; }
@@ -332,7 +332,9 @@ details.plegable > summary::-webkit-details-marker { display: none; }
 .p-ur { background: var(--urgente-suave); color: var(--urgente); border-color: var(--urgente); }
 .gasto-res { margin-top: auto; width: 100%; min-height: 48px; font-size: 1rem; font-weight: 700; background: var(--marca) !important; border-color: var(--marca) !important; color: var(--riel) !important; }
 .det { flex: 1; min-width: 0; padding: 1.1rem 1.75rem 0; }
-.dash-par { align-items: start; }
+.dash-par { align-items: stretch; }
+.dash-par > .panel { display: flex; flex-direction: column; }
+.dash-par .torta { flex: 1; align-content: center; }
 .grafico-acumulado { position: relative; height: 240px; }
 .leyenda-acum { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; margin: 1rem 0 0; padding: .7rem 0 0; border-top: 1px solid var(--borde); font-size: .88rem; }
 .leyenda-acum i { display: inline-block; width: 22px; height: 0; border-top: 4px solid var(--acento-tinta); vertical-align: middle; margin-right: .4rem; }
@@ -364,3 +366,6 @@ details.plegable > summary::-webkit-details-marker { display: none; }
 }
 @media (max-width: 760px) { .pie { padding-bottom: calc(7rem + env(safe-area-inset-bottom)); } .contenedor.ancho { padding-bottom: 0; } .grafico-acumulado { height: 200px; } }
 @media (max-width: 760px) { .vencimientos li { grid-template-columns: minmax(0, 1fr) auto auto; gap: .5rem; } }
+
+/* pestañas de Configuración: en el celular pasan a otra línea en vez de cortarse */
+@media (max-width: 760px) { .pestanas { flex-wrap: wrap; overflow-x: visible; gap: .2rem .4rem; } .pestanas a { padding: .55rem .7rem; } }
