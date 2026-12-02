@@ -276,7 +276,7 @@ details.plegable > summary::-webkit-details-marker { display: none; }
   .btn, .btn.chico { min-height: 44px; }
   .btn-icono { width: 44px; height: 44px; }
   input[type="radio"], input[type="checkbox"] { width: 22px; height: 22px; }
-  main a:not(.btn):not(.btn-icono) { display: inline-block; padding: .55rem .1rem; }
+  main a:not(.btn):not(.btn-icono) { display: inline-block; padding: .75rem .1rem; }
   input[type="radio"] { min-width: 22px; }
   .acciones-fila > * + * { margin-left: .5rem; }
   .selector-mes { gap: .5rem; }
@@ -530,3 +530,21 @@ main a.cfg-item.activo { background: var(--acento-tinta); color: var(--sobre-ace
 code { overflow-wrap: anywhere; }
 .cfg-cuerpo .tabla-scroll { max-width: 100%; }
 @media (max-width: 900px) { .cfg-cols, .tarj-cols, .ahorro-cols, .cuerpo-mov { align-items: stretch; } .cfg-cuerpo { width: 100%; } }
+
+/* teléfono: todo lo que se toca mide al menos 44 px de alto (campos, pestañas, enlace de la marca y plegables) */
+@media (max-width: 760px) {
+  input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]), select { min-height: 44px; }
+  .marca { min-height: 44px; }
+  .pestanas a { display: inline-flex; align-items: center; min-height: 44px; }
+  summary { display: flex; align-items: center; min-height: 44px; }
+  details.plegable > summary { display: inline-flex; }
+  main a.cfg-item:not(.btn):not(.btn-icono), main a.fila-cuenta:not(.btn):not(.btn-icono) { min-height: 44px; }
+  main a.cfg-item:not(.btn):not(.btn-icono) { display: inline-flex; align-items: center; padding-block: .4rem; }
+}
+@media (max-width: 760px) { main a:not(.btn):not(.btn-icono) { min-height: 44px; box-sizing: border-box; } }
+@media (max-width: 760px) {
+  summary { display: list-item; min-height: 44px; padding-block: .7rem; box-sizing: border-box; }
+  details.plegable > summary { display: block; padding-block: 0; }
+  main a.cifra:not(.btn):not(.btn-icono) { display: flex; padding: .5rem; }
+  main a.cat-mov:not(.btn):not(.btn-icono) { display: flex; padding: .55rem .8rem; }
+}
