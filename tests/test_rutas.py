@@ -187,13 +187,14 @@ def _gasto_fijo(client, base):
     return InstanciaGastoProgramado.query.one()
 
 
-def test_pagar_abre_un_modal_y_no_un_recuadro_dentro_de_la_tabla(client, base):
+def test_pagar_abre_la_confirmacion_dentro_de_la_fila(client, base):
+    """Maqueta A: el pago se confirma en una fila nueva bajo la del gasto (plantilla compartida + programados.js)."""
     inst = _gasto_fijo(client, base)
     html = client.get("/programados/").get_data(as_text=True)
-    assert '<dialog id="dialogo-pago"' in html                       # un modal compartido por todas las filas
-    assert "<details class=\"pagar\"" not in html                     # el recuadro que quedaba atrapado en la tabla ya no existe
+    assert '<template id="plantilla-pago"' in html and "<dialog" not in html.split("</main>")[0]
     assert f'data-url="/programados/instancia/{inst.id}/pagar"' in html
     assert 'data-monto="24.990"' in html and 'js/programados.js' in html
+    assert "Pendiente del mes" in html and "Total del mes (estimado)" in html
 
 
 @pytest.mark.parametrize("ruta, etiquetas", [

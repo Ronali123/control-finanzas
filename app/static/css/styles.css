@@ -428,3 +428,22 @@ details.plegable > summary::-webkit-details-marker { display: none; }
   .fila-mov .acciones-fila { min-width: 98px; }
   .mes-actual { min-width: 6rem; }
 }
+
+/* ---------- Gastos programados (maqueta A): tres totales, tabla del mes y pago dentro de la fila ---------- */
+.tres-prog .cifra { cursor: default; }
+.tres-prog .cifra:hover { background: var(--superficie); }
+.tabla tr.fila-pago td { background: var(--acento-suave); border-bottom: 1px solid var(--borde); }
+.pago-fila { display: flex; flex-wrap: wrap; gap: .8rem; align-items: flex-end; }
+.pago-fila .pago-titulo { flex: 1 1 100%; }
+.pago-fila .campo { min-width: 10rem; flex: 1 1 10rem; max-width: 16rem; }
+.pago-fila input[name="monto_real"] { font-weight: 700; }
+.pago-fila .acciones-form { justify-content: flex-start; }
+.pago-fila .ayuda { flex: 1 1 100%; margin: 0; }
+details.lista-gastos > summary { cursor: pointer; }
+details.lista-gastos[open] > summary { margin-bottom: .8rem; }
+@media (max-width: 760px) {
+  .tres-prog { grid-template-columns: 1fr; }
+  .pago-fila .campo { max-width: none; flex-basis: 100%; }
+  .pago-fila .btn { min-height: 48px; }
+}
+.tabla tr.fila-pago .pago-fila input[data-miles] { width: 100%; text-align: left; }

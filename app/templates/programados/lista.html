@@ -17,38 +17,44 @@
   <div class="aviso error">Hay cuotas en UF sin valor de UF definido. <a href="{{ url_for('configuracion.seccion', clave='parametros') }}">Define el valor de la UF</a> para estimarlas.</div>
 {% endif %}
 
+<div class="cifras-mov tres-prog">
+  <div class="cifra"><span class="sub">Pendiente del mes</span><strong class="monto">{{ total_pendiente|clp }}</strong></div>
+  <div class="cifra"><span class="sub">Pagado</span><strong class="monto">{{ total_pagado|clp }}</strong></div>
+  <div class="cifra"><span class="sub">Total del mes (estimado)</span><strong class="monto">{{ (total_pendiente + total_pagado)|clp }}</strong></div>
+</div>
+
 <section class="panel">
   <h2>{{ mes|mes_nombre }}</h2>
-  <p class="resumen-filtro">
-    <span>Pendiente por pagar: <strong>{{ total_pendiente|clp }}</strong></span>
-    <span>Ya pagado: <strong>{{ total_pagado|clp }}</strong></span>
-  </p>
   {% if instancias %}
   <div class="tabla-scroll">
-  <table class="tabla apilada">
+  <table class="tabla apilada" id="tabla-prog">
     <thead><tr><th>Gasto</th><th>Vence</th><th class="num">Estimado</th><th class="num">Real</th><th>Estado</th><th></th></tr></thead>
     <tbody>
     {% for i in instancias %}
       {% set gp = i.gasto_programado %}
+      {% set vencido = i.estado == 'pendiente' and i.fecha_vencimiento < hoy %}
       <tr>
-        <td class="o-1">{% if gp.categoria %}{{ gp.categoria.icono }} {% endif %}{{ gp.nombre }}
-          {% if gp.credito %}<small class="sub">· cuota {{ gp.credito.cuotas_pagadas + (0 if i.estado == 'pagado' else 1) }} de {{ gp.credito.cuotas_total }}</small>{% endif %}
-          {% if gp.tipo == 'variable_recurrente' %}<small class="sub">· variable</small>{% endif %}</td>
-        <td class="o-3 ap-fila" data-etq="Vence">{{ i.fecha_vencimiento|dia_mes }}{% if i.estado == 'pendiente' and i.fecha_vencimiento < hoy %} <span class="etiqueta-estado vencido">vencido</span>{% endif %}</td>
-        <td class="num o-4 ap-fila" data-etq="Estimado">{{ i.monto_estimado|clp }}{% if gp.tipo == 'variable_recurrente' and i.estado == 'pendiente' %}<br><small class="sub">promedio</small>{% endif %}</td>
+        <td class="o-1"><b>{% if gp.categoria %}{{ gp.categoria.icono }} {% endif %}{{ gp.nombre }}</b>
+          <small class="sub" style="display:block">{% if gp.credito %}Cuota {{ gp.credito.cuotas_pagadas + (0 if i.estado == 'pagado' else 1) }} de {{ gp.credito.cuotas_total }}{% elif gp.tipo == 'variable_recurrente' %}Variable{% else %}Fijo{% endif %}{% if gp.categoria %} · {{ gp.categoria.nombre }}{% endif %}</small></td>
+        <td class="o-3 ap-fila" data-etq="Vence">{{ i.fecha_vencimiento|dia_mes }}{% if vencido %} <span class="etiqueta-estado vencido">vencido</span>{% endif %}</td>
+        <td class="num o-4 ap-fila" data-etq="Estimado">{{ i.monto_estimado|clp }}{% if gp.tipo == 'variable_recurrente' and i.estado == 'pendiente' %}*{% endif %}</td>
         <td class="num o-5 ap-fila" data-etq="Real">{% if i.monto_real is not none %}{{ i.monto_real|clp }}
           {% if i.diferencia %}<br><small class="{{ 'neg' if i.diferencia > 0 else 'pos' }}">{{ '+' if i.diferencia > 0 }}{{ i.diferencia|clp }} vs. estimado</small>{% endif %}
           {% else %}—{% endif %}</td>
-        <td class="o-2"><span class="etiqueta-estado {{ i.estado }}">{{ 'Pagado' if i.estado == 'pagado' else 'Pendiente' }}</span></td>
+        <td class="o-2"><span class="etiqueta-estado {{ i.estado }}">{{ 'Pagado' if i.estado == 'pagado' else ('Pendiente · estimado' if gp.tipo == 'variable_recurrente' else 'Pendiente') }}</span></td>
         <td class="acciones-fila o-6">
+          {% if gp.tipo == 'variable_recurrente' and not gp.credito %}
+            <a class="btn secundario chico con-ico" href="{{ url_for('programados.historial', id=gp.id) }}" title="Ver historial" aria-label="Ver historial de {{ gp.nombre }}">{{ ico_btn('historial', 'Historial') }}</a>
+          {% endif %}
           {% if i.estado == 'pendiente' %}
-            <button type="button" class="btn-icono primario" data-pagar
+            <button type="button" class="btn primario chico con-ico" data-pagar
                     data-url="{{ url_for('programados.pagar', id=i.id) }}" data-nombre="{{ gp.nombre }}"
                     data-estimado="{{ i.monto_estimado|clp }}" data-monto="{{ i.monto_estimado|miles }}"
                     data-medio="{{ ('t:' ~ gp.tarjeta_id) if gp.tarjeta_id else ('c:' ~ (gp.cuenta_id or (cuenta_principal.id if cuenta_principal else ''))) }}"
-                    title="Pagar" aria-label="Pagar {{ gp.nombre }}" aria-haspopup="dialog">{{ icono('pagar') }}</button>
+                    title="Pagar" aria-label="Pagar {{ gp.nombre }}" aria-expanded="false">{{ ico_btn('pagar', 'Pagar') }}</button>
           {% else %}
-            {{ boton_icono_post(url_for('programados.deshacer', id=i.id), 'deshacer', 'Deshacer pago', '', '¿Deshacer este pago? Se borrará el movimiento de gasto.') }}
+            <form method="post" action="{{ url_for('programados.deshacer', id=i.id) }}" class="en-linea" data-confirmar="¿Deshacer este pago? Se borrará el movimiento de gasto.">
+              <button class="btn secundario chico con-ico" title="Deshacer pago" aria-label="Deshacer pago">{{ ico_btn('deshacer', 'Deshacer') }}</button></form>
           {% endif %}
         </td>
       </tr>
@@ -56,13 +62,14 @@
     </tbody>
   </table>
   </div>
+  <p class="pie-panel sub">* Monto estimado = promedio de los últimos meses pagados (se corrige al pagar con el monto real).</p>
   {% else %}
     <p class="vacio">No hay gastos programados en este mes. Crea el primero abajo o agrega un crédito en Configuración.</p>
   {% endif %}
 </section>
 
-<section class="panel">
-  <h2>Lista de gastos programados</h2>
+<details class="panel lista-gastos" id="lista-gastos-prog">
+  <summary><strong>Lista de gastos programados</strong> <span class="sub">(nombre, tipo, categoría, monto, día y desde dónde se paga)</span></summary>
   <p class="ayuda">Cada gasto se genera como «pendiente» al iniciar el mes. Un <strong>fijo</strong> trae siempre el mismo monto; un
     <strong>variable recurrente</strong> (luz, agua, gas) trae el promedio de tus últimos meses pagados. Al pagarlo, registras el monto real.</p>
   {% if gastos %}
@@ -97,30 +104,29 @@
   </table>
   </div>
   {% endif %}
-
-</section>
-{# Modal de confirmación de pago: se abre desde el botón ✓ de cada fila y se llena con los datos de esa fila #}
-<dialog id="dialogo-pago" aria-labelledby="titulo-pago">
-  <form method="post" id="form-pago" class="formulario">
-    <h2 id="titulo-pago">Confirmar pago</h2>
-    <p class="ayuda" id="pago-detalle"></p>
+</details>
+{# Confirmación de pago dentro de la fila: el botón «Pagar» abre esta plantilla justo debajo de su fila (ver programados.js) #}
+<template id="plantilla-pago">
+  <form method="post" class="formulario pago-fila">
+    <b class="pago-titulo">Confirmar pago</b>
     <label class="campo"><span class="etiqueta">Monto real</span>
-      <input type="text" inputmode="numeric" data-miles name="monto_real" id="pago-monto" autocomplete="off" required></label>
+      <input type="text" inputmode="numeric" data-miles name="monto_real" autocomplete="off" required data-campo="monto"></label>
     <label class="campo"><span class="etiqueta">Fecha de pago</span>
-      <input type="date" name="fecha" id="pago-fecha" value="{{ hoy.isoformat() }}" max="{{ hoy.isoformat() }}" required></label>
+      <input type="date" name="fecha" value="{{ hoy.isoformat() }}" max="{{ hoy.isoformat() }}" required></label>
     <label class="campo"><span class="etiqueta">Pagar con</span>
-      <select name="medio" id="pago-medio" required>
+      <select name="medio" required data-campo="medio">
         <optgroup label="Cuentas">{% for c in cuentas_activas %}<option value="c:{{ c.id }}">{{ c.nombre }}</option>{% endfor %}</optgroup>
         {% if tarjetas_activas %}<optgroup label="Tarjetas de crédito">{% for t in tarjetas_activas %}<option value="t:{{ t.id }}">💳 {{ t.nombre }}</option>{% endfor %}</optgroup>{% endif %}
       </select></label>
-    <p class="ayuda" id="pago-ayuda-tarjeta" hidden>Con tarjeta no sale plata de tus cuentas ahora: el monto queda «por pagar con tarjeta»
-      (pásalo por Tarjetas → Pagar antes del cierre) y el gasto cuenta en su categoría.</p>
     <div class="acciones-form">
-      <button type="button" class="btn secundario" id="pago-cancelar">Cancelar</button>
       <button class="btn primario">Confirmar pago</button>
+      <button type="button" class="btn secundario" data-cancelar>Cancelar</button>
     </div>
+    <p class="ayuda pago-detalle" data-detalle></p>
+    <p class="ayuda" data-ayuda-tarjeta hidden>Con tarjeta no sale plata de tus cuentas ahora: el monto queda «por pagar con tarjeta»
+      (pásalo por Tarjetas → Pagar antes del cierre) y el gasto cuenta en su categoría.</p>
   </form>
-</dialog>
+</template>
 {% endblock %}
 
 {% block scripts %}<script src="{{ url_for('static', filename='js/programados.js') }}"></script>{% endblock %}

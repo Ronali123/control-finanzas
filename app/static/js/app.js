@@ -57,8 +57,9 @@
     var digitos = input.value.replace(/\D/g, '');
     input.value = digitos ? digitos.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
   }
-  document.querySelectorAll('input[data-miles]').forEach(function (input) {
-    input.addEventListener('input', function () { formatearMiles(input); });
+  // (delegado en el documento para que también funcione en campos que se crean después, p. ej. el pago dentro de la fila)
+  document.addEventListener('input', function (e) {
+    if (e.target.matches && e.target.matches('input[data-miles]')) formatearMiles(e.target);
   });
 
   // --- «Pagar con»: cuenta o tarjeta; contado o cuotas ---
