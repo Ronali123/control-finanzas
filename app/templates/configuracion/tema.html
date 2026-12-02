@@ -1,0 +1,22 @@
+{% extends 'configuracion/_marco.html' %}
+{% block titulo %}Configuración · Tema{% endblock %}
+
+{% block cuerpo %}
+<section class="panel">
+  <h2>Tema</h2>
+  <p class="ayuda">Elige cómo se ve la aplicación. Se guarda en este dispositivo (no en la base de datos), así que cada equipo puede tener el suyo. El botón ◐ de la barra superior alterna entre claro y oscuro.</p>
+  <fieldset class="tipos-tema" data-tema-config>
+    <legend class="etiqueta">Modo de color</legend>
+    {% for valor, nombre, detalle in [('auto', 'Automático', 'Sigue el modo claro u oscuro de tu equipo'), ('claro', 'Claro', 'Fondo claro siempre'), ('oscuro', 'Oscuro', 'Fondo oscuro siempre')] %}
+    <label class="opcion-tema">
+      <input type="radio" name="tema" value="{{ valor }}">
+      <span class="muestra-tema {{ valor }}" aria-hidden="true"></span>
+      <strong>{{ nombre }}</strong>
+      <small class="sub">{{ detalle }}</small>
+    </label>
+    {% endfor %}
+  </fieldset>
+</section>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/tema_config.js') }}"></script>{% endblock %}

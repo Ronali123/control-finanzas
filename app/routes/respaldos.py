@@ -18,7 +18,7 @@ def index():
     from .configuracion import SECCIONES
     en_nube = not current_app.config.get("DB_ARCHIVO")
     return render_template("respaldos/index.html", respaldos=[] if en_nube else respaldos.listar(_carpeta()),
-                           secciones=SECCIONES.values(), carpeta=str(_carpeta()), en_nube=en_nube)
+                           secciones=SECCIONES.values(), carpeta=str(_carpeta()), en_nube=en_nube, pagina_actual="respaldos")
 
 
 @bp.route("/crear", methods=["POST"])

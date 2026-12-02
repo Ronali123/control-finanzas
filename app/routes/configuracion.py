@@ -556,6 +556,12 @@ def indice():
     return redirect(url_for("configuracion.seccion", clave="cuentas"))
 
 
+@bp.route("/tema")
+def tema():
+    """Modo claro, oscuro o automático. La elección se guarda en el navegador (no en la base): ver static/js/tema_config.js."""
+    return render_template("configuracion/tema.html", secciones=SECCIONES.values(), pagina_actual="tema")
+
+
 @bp.route("/<clave>")
 def seccion(clave):
     s = _obtener(clave)

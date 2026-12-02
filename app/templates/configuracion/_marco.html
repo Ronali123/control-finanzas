@@ -1,0 +1,20 @@
+{# Marco común de Configuración (maqueta A): menú de secciones a la izquierda y el contenido a la derecha.
+   Variables: secciones (las de la lista), s (la sección abierta, si hay) o pagina_actual ('tema' / 'respaldos'). #}
+{% extends 'base.html' %}
+{% block clase_main %}contenedor mov-pagina{% endblock %}
+
+{% block contenido %}
+{% set actual = s.clave if s is defined else (pagina_actual or '') %}
+<div class="encabezado-pagina no-modal"><h1>Configuración</h1></div>
+
+<div class="cfg-cols">
+  <nav class="cfg-menu panel no-modal" aria-label="Secciones de configuración">
+    {% for x in secciones %}
+      <a href="{{ url_for('configuracion.seccion', clave=x.clave) }}" class="cfg-item {{ 'activo' if x.clave == actual }}" {{ 'aria-current=page' if x.clave == actual }}>{{ x.titulo }}</a>
+    {% endfor %}
+    <a href="{{ url_for('configuracion.tema') }}" class="cfg-item {{ 'activo' if actual == 'tema' }}" {{ 'aria-current=page' if actual == 'tema' }}>Tema</a>
+    <a href="{{ url_for('respaldos.index') }}" class="cfg-item {{ 'activo' if actual == 'respaldos' }}" {{ 'aria-current=page' if actual == 'respaldos' }}>Respaldos</a>
+  </nav>
+  <div class="cfg-cuerpo">{% block cuerpo %}{% endblock %}</div>
+</div>
+{% endblock %}

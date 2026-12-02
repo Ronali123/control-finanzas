@@ -1,15 +1,8 @@
-{% extends 'base.html' %}
+{% extends 'configuracion/_marco.html' %}
 {% from '_macros.html' import ico_btn %}
 {% block titulo %}Configuración · Respaldos{% endblock %}
 
-{% block contenido %}
-<div class="encabezado-pagina"><h1>Configuración</h1></div>
-
-<nav class="pestanas" aria-label="Secciones de configuración">
-  {% for x in secciones %}<a href="{{ url_for('configuracion.seccion', clave=x.clave) }}">{{ x.titulo }}</a>{% endfor %}
-  <a href="{{ url_for('respaldos.index') }}" class="activo">Respaldos</a>
-</nav>
-
+{% block cuerpo %}
 <section class="panel">
   <h2>Respaldos de la base de datos</h2>
   {% if en_nube %}

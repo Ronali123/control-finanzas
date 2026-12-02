@@ -1,19 +1,10 @@
-{% extends 'base.html' %}
+{% extends 'configuracion/_marco.html' %}
 {% from '_macros.html' import campo, boton_icono_post, enlace_icono, ico_btn %}
 {% block titulo %}Configuración · {{ s.titulo }}{% endblock %}
 
 {% block atributos_cuerpo %}{{ 'data-edicion' if mostrar_formulario and not s.solo_formulario }}{% endblock %}
 
-{% block contenido %}
-<div class="encabezado-pagina no-modal"><h1>Configuración</h1></div>
-
-<nav class="pestanas no-modal" aria-label="Secciones de configuración">
-  {% for x in secciones %}
-    <a href="{{ url_for('configuracion.seccion', clave=x.clave) }}" class="{{ 'activo' if x.clave == s.clave }}">{{ x.titulo }}</a>
-  {% endfor %}
-  <a href="{{ url_for('respaldos.index') }}">Respaldos</a>
-</nav>
-
+{% block cuerpo %}
 <section class="panel">
   <div class="encabezado-panel no-modal">
     <h2>{{ s.titulo }}</h2>

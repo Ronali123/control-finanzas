@@ -503,3 +503,30 @@ main .fila-cuenta.total { border-top: 2px solid var(--borde); font-size: 1.05rem
 .fila-cuenta .g { flex: 1; min-width: 0; }
 @media (max-width: 1000px) { .ahorro-cols { flex-direction: column; } .ahorro-izq, .ahorro-der { width: 100%; } }
 @media (max-width: 760px) { main a.fila-cuenta:not(.btn):not(.btn-icono) { display: flex; padding: .6rem .3rem; } }
+
+/* ---------- Configuración (maqueta A): menú de secciones a la izquierda, contenido a la derecha ---------- */
+.cfg-cols { display: flex; gap: 1rem; align-items: flex-start; }
+.cfg-menu { width: 220px; flex: none; padding: .5rem; display: flex; flex-direction: column; gap: .15rem; margin-bottom: 0; }
+.cfg-cuerpo { flex: 1; min-width: 0; }
+.cfg-cuerpo > .panel { margin-bottom: 1rem; }
+main a.cfg-item { display: block; padding: .6rem .8rem; border-radius: 10px; text-decoration: none; color: var(--tinta); }
+main a.cfg-item:hover { background: var(--neutro); }
+main a.cfg-item.activo { background: var(--acento-tinta); color: var(--sobre-acento); font-weight: 700; }
+.en-modal .cfg-cols { display: block; }
+.tipos-tema { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; }
+.opcion-tema { display: flex; flex-direction: column; gap: .3rem; padding: .8rem; border: 1px solid var(--borde); border-radius: var(--radio); cursor: pointer; background: var(--superficie); }
+.opcion-tema:has(input:checked) { border: 2px solid var(--acento-tinta); background: var(--acento-suave); padding: calc(.8rem - 1px); }
+.opcion-tema input { align-self: flex-start; }
+.muestra-tema { display: block; height: 56px; border-radius: 8px; border: 1px solid var(--borde); }
+.muestra-tema.claro { background: var(--superficie); }
+.muestra-tema.oscuro { background: var(--riel); }
+.muestra-tema.auto { background: linear-gradient(90deg, var(--superficie) 50%, var(--riel) 50%); }
+@media (max-width: 900px) {
+  .cfg-cols { flex-direction: column; }
+  .cfg-menu { width: auto; flex-direction: row; flex-wrap: wrap; gap: .3rem; }
+  main a.cfg-item:not(.btn):not(.btn-icono) { display: inline-block; padding: .65rem .9rem; }
+  .tipos-tema { grid-template-columns: 1fr; }
+}
+code { overflow-wrap: anywhere; }
+.cfg-cuerpo .tabla-scroll { max-width: 100%; }
+@media (max-width: 900px) { .cfg-cols, .tarj-cols, .ahorro-cols, .cuerpo-mov { align-items: stretch; } .cfg-cuerpo { width: 100%; } }
