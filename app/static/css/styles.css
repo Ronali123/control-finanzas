@@ -548,3 +548,11 @@ code { overflow-wrap: anywhere; }
   main a.cifra:not(.btn):not(.btn-icono) { display: flex; padding: .5rem; }
   main a.cat-mov:not(.btn):not(.btn-icono) { display: flex; padding: .55rem .8rem; }
 }
+
+/* teléfono: los botones de cada gasto programado van a la izquierda, lejos de «+ Gasto» (que flota a la derecha) */
+@media (max-width: 760px) {
+  .tabla.apilada#tabla-prog td.acciones-fila { justify-content: flex-start; }
+  .tabla.apilada#tabla-prog td.acciones-fila form { margin: 0; }
+}
+/* escritorio: la barra «Alta rápida» queda fija abajo; la lista deja un margen para que su última fila nunca quede debajo */
+@media (min-width: 761px) { .lista-mov { margin-bottom: 1rem; } .en-movimientos .mov-pagina, .en-movimientos main { scroll-padding-bottom: 7rem; } }
