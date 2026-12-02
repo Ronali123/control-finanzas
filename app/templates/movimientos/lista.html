@@ -1,90 +1,127 @@
 {% extends 'base.html' %}
 {% from '_macros.html' import monto, boton_icono_post, enlace_icono, icono, ico_btn %}
 {% block titulo %}Movimientos{% endblock %}
+{% block clase_main %}contenedor mov-pagina{% endblock %}
+{% block atributos_cuerpo %}class="en-movimientos"{% endblock %}
 
 {% block contenido %}
+{# parámetros actuales de la pantalla, para armar enlaces que conservan los filtros #}
+{% set q = {'mes': mes, 'tipo': filtros.tipo or None, 'categoria': filtros.categoria or None, 'cuenta': filtros.cuenta or None} %}
+{% set hay_filtro = filtros.tipo or filtros.categoria or filtros.cuenta %}
 <div class="encabezado-pagina con-acciones">
   <h1>Movimientos</h1>
+  <span class="selector-mes">
+    <a class="btn secundario chico con-ico" href="{{ url_for('movimientos.lista', **dict(q, mes=mes_ant)) }}" aria-label="Mes anterior" title="Mes anterior">{{ icono('izq') }}</a>
+    <strong class="mes-actual">{{ mes|mes_nombre }}</strong>
+    <a class="btn secundario chico con-ico" href="{{ url_for('movimientos.lista', **dict(q, mes=mes_sig)) }}" aria-label="Mes siguiente" title="Mes siguiente">{{ icono('der') }}</a>
+  </span>
   <div class="acciones-form">
     <a class="btn primario con-ico" href="{{ url_for('movimientos.nuevo') }}" data-modal title="Nuevo movimiento" aria-label="Nuevo movimiento">{{ ico_btn('mas', 'Nuevo movimiento') }}</a>
     <a class="btn secundario con-ico" href="{{ url_for('movimientos.nuevo', tipo='transferencia') }}" data-modal title="Transferencia" aria-label="Transferencia">{{ ico_btn('intercambio', 'Transferencia') }}</a>
   </div>
 </div>
 
-<details class="plegable" id="filtros-plegable" open>
-<summary class="btn secundario con-ico" title="Mostrar u ocultar los filtros" aria-label="Filtros">{{ ico_btn('filtro', 'Filtros') }}</summary>
-<form method="get" class="filtros panel">
-  <div class="campo"><span class="etiqueta">Cambiar de mes</span><span class="selector-mes">
-    <a class="btn secundario chico con-ico" href="{{ url_for('movimientos.lista', mes=mes_ant, tipo=filtros.tipo, categoria=filtros.categoria, cuenta=filtros.cuenta) }}" aria-label="Mes anterior" title="Mes anterior">{{ icono('izq') }}</a>
-    <a class="btn secundario chico con-ico" href="{{ url_for('movimientos.lista', mes=mes_sig, tipo=filtros.tipo, categoria=filtros.categoria, cuenta=filtros.cuenta) }}" aria-label="Mes siguiente" title="Mes siguiente">{{ icono('der') }}</a></span></div>
-  <label class="campo"><span class="etiqueta">Mes</span><input type="month" name="mes" value="{{ mes }}"></label>
-  <label class="campo"><span class="etiqueta">Tipo</span>
-    <select name="tipo">
-      <option value="">Todos</option>
-      {% for t, n in [('gasto','Gastos'),('ingreso','Ingresos'),('transferencia','Transferencias'),('pago_tarjeta','Pagos de tarjeta'),('avance','Avances'),('deposito','Depósitos en ahorro'),('retiro','Retiros de ahorro')] %}
-        <option value="{{ t }}" {{ 'selected' if filtros.tipo == t }}>{{ n }}</option>
-      {% endfor %}
-    </select>
-  </label>
-  <label class="campo"><span class="etiqueta">Categoría</span>
-    <select name="categoria">
-      <option value="">Todas</option>
-      {% for c in categorias %}<option value="{{ c.id }}" {{ 'selected' if filtros.categoria|string == c.id|string }}>{{ c.etiqueta }}</option>{% endfor %}
-    </select>
-  </label>
-  <label class="campo"><span class="etiqueta">Cuenta</span>
-    <select name="cuenta">
-      <option value="">Todas</option>
-      {% for c in cuentas %}<option value="{{ c.id }}" {{ 'selected' if filtros.cuenta|string == c.id|string }}>{{ c.nombre }}</option>{% endfor %}
-    </select>
-  </label>
-  <button class="btn secundario con-ico" title="Aplicar filtros" aria-label="Aplicar filtros">{{ ico_btn('filtro', 'Filtrar') }}</button>
-</form>
-</details>
-<script>
-  /* en el celular los filtros arrancan plegados (salvo que haya alguno aplicado) */
-  (function () {
-    var d = document.getElementById('filtros-plegable');
-    var hayFiltro = {{ 'true' if (filtros.tipo or filtros.categoria or filtros.cuenta) else 'false' }};
-    if (d && !hayFiltro && window.matchMedia('(max-width: 760px)').matches) d.open = false;
-  })();
-</script>
+{# tres cifras del mes: tocarlas filtra por ese tipo (volver a tocar quita el filtro) #}
+<div class="cifras-mov">
+  {% for t, nombre, valor in [('ingreso', 'Ingresos', total_ingresos), ('gasto', 'Gastos', total_gastos), ('transferencia', 'Transferencias', total_transferencias)] %}
+  <a class="cifra {{ 'activa' if filtros.tipo == t }}" href="{{ url_for('movimientos.lista', **dict(q, tipo=None if filtros.tipo == t else t)) }}" {{ 'aria-current=true' if filtros.tipo == t }}>
+    <span class="sub">{{ nombre }}</span>
+    <strong class="monto {{ 'pos' if t == 'ingreso' else ('neg' if t == 'gasto' else 'neutro') }}">{{ ('-' if t == 'gasto' and valor else '') ~ (valor|clp) }}</strong>
+  </a>
+  {% endfor %}
+</div>
 
-<section class="panel">
-  <p class="resumen-filtro">
-    <span>Ingresos: {{ monto(total_ingresos) }}</span>
-    <span>Gastos: {{ monto(-total_gastos) if total_gastos else monto(0) }}</span>
-    <span class="sub">{{ movimientos|length }} movimiento{{ '' if movimientos|length == 1 else 's' }} en {{ mes|mes_nombre }}</span>
-  </p>
-  {% if movimientos %}
-  <div class="tabla-scroll">
-  <table class="tabla apilada">
-    <thead><tr><th>Fecha</th><th>Descripción</th><th class="no-movil">Categoría</th><th class="no-movil">Cuenta</th><th class="num">Monto</th><th></th></tr></thead>
-    <tbody>
+<div class="cuerpo-mov">
+  <aside class="panel lado-mov" aria-label="Filtrar por categoría">
+    <h2>Categoría</h2>
+    <nav class="cats-mov">
+      <a class="cat-mov {{ 'activa' if not filtros.categoria }}" href="{{ url_for('movimientos.lista', **dict(q, categoria=None)) }}">
+        <span class="g">Todas</span><span class="sub">{{ n_visibles }} mov.</span></a>
+      {% for f in categorias_lado %}
+      <a class="cat-mov {{ 'activa' if categoria_activa == f.categoria.id }}" href="{{ url_for('movimientos.lista', **dict(q, categoria=f.categoria.id)) }}">
+        <span class="g"><span class="punto" style="background: {{ f.categoria.color }}"></span>{{ f.categoria.icono }} {{ f.categoria.nombre }}</span>
+        <span class="monto">{{ f.total|clp }}</span></a>
+      {% endfor %}
+    </nav>
+    <details class="otros-filtros" {{ 'open' if filtros.tipo or filtros.cuenta else '' }}>
+      <summary>Cuenta y otros filtros</summary>
+      <form method="get" class="filtros-lado">
+        <label class="campo"><span class="etiqueta">Mes</span><input type="month" name="mes" value="{{ mes }}"></label>
+        <label class="campo"><span class="etiqueta">Tipo</span>
+          <select name="tipo">
+            <option value="">Todos</option>
+            {% for t, n in [('gasto','Gastos'),('ingreso','Ingresos'),('transferencia','Transferencias'),('pago_tarjeta','Pagos de tarjeta'),('avance','Avances'),('deposito','Depósitos en ahorro'),('retiro','Retiros de ahorro')] %}
+              <option value="{{ t }}" {{ 'selected' if filtros.tipo == t }}>{{ n }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="campo"><span class="etiqueta">Categoría exacta</span>
+          <select name="categoria">
+            <option value="">Todas</option>
+            {% for c in categorias %}<option value="{{ c.id }}" {{ 'selected' if filtros.categoria|string == c.id|string }}>{{ c.etiqueta }}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="campo"><span class="etiqueta">Cuenta</span>
+          <select name="cuenta">
+            <option value="">Todas</option>
+            {% for c in cuentas %}<option value="{{ c.id }}" {{ 'selected' if filtros.cuenta|string == c.id|string }}>{{ c.nombre }}</option>{% endfor %}
+          </select>
+        </label>
+        <button class="btn secundario con-ico" title="Aplicar filtros" aria-label="Aplicar filtros">{{ ico_btn('filtro', 'Filtrar') }}</button>
+        {% if hay_filtro %}<a class="btn chico" href="{{ url_for('movimientos.lista', mes=mes) }}">Quitar filtros</a>{% endif %}
+      </form>
+    </details>
+  </aside>
+
+  <section class="panel lista-mov">
+    <h2>Movimientos de {{ mes|mes_nombre }} · {{ movimientos|length }} de {{ n_mes }}</h2>
+    {% if movimientos %}
+    {% set maximo = movimientos|map(attribute='monto')|max or 1 %}
+    <ul class="filas-mov">
     {% for m in movimientos %}
-      <tr>
-        <td class="o-1">{{ m.fecha|dia_mes }}{% if m.mes_asignado != m.fecha.strftime('%Y-%m') %}<br><small class="sub">cuenta para {{ m.mes_asignado|mes_nombre }}</small>{% endif %}</td>
-        <td class="o-3 ap-ancho">{{ m.descripcion }}{% if m.notas %}<br><small class="sub">{{ m.notas }}</small>{% endif %}
-          <br><small class="sub solo-movil">{{ m.categoria.icono ~ ' ' ~ m.categoria.nombre if m.categoria else m.etiqueta_tipo }} · {% if m.tipo == 'pago_tarjeta' %}{{ m.cuenta.nombre }} → {{ m.tarjeta.nombre }}{% elif m.tipo == 'avance' %}{{ m.tarjeta.nombre }} → {{ m.cuenta.nombre }}{% elif m.tarjeta and not m.cuenta %}Tarjeta {{ m.tarjeta.nombre }}{% else %}{{ m.cuenta.nombre if m.cuenta }}{{ ' → ' ~ m.cuenta_destino.nombre if m.cuenta_destino }}{% endif %}</small></td>
-        <td class="no-movil">{% if m.categoria %}<span class="punto" style="background: {{ m.categoria.color }}"></span>{{ m.categoria.icono }} {{ m.categoria.nombre }}{% else %}<span class="sub">{{ m.etiqueta_tipo }}</span>{% endif %}</td>
-        <td class="no-movil">{% if m.tipo == 'pago_tarjeta' %}{{ m.cuenta.nombre }} → {{ m.tarjeta.nombre }}{% elif m.tipo == 'avance' %}{{ m.tarjeta.nombre }} → {{ m.cuenta.nombre }}{% elif m.tarjeta and not m.cuenta %}💳 {{ m.tarjeta.nombre }}{% else %}{{ m.cuenta.nombre if m.cuenta }}{{ ' → ' ~ m.cuenta_destino.nombre if m.cuenta_destino }}{% endif %}</td>
-        <td class="num o-2">
-          {% if m.tipo == 'ingreso' %}{{ monto(m.monto, True) }}
-          {% elif m.tipo == 'gasto' %}{{ monto(-m.monto) }}
-          {% else %}<span class="monto neutro">{{ m.monto|clp }}</span>{% endif %}
-        </td>
-        <td class="acciones-fila o-4">
+      <li class="fila-mov">
+        <div class="fila-mov-cuerpo">
+          <div class="fila-mov-linea">
+            <b class="g">{{ m.descripcion }}</b>
+            {% if m.tipo == 'ingreso' %}{{ monto(m.monto, True) }}
+            {% elif m.tipo == 'gasto' %}{{ monto(-m.monto) }}
+            {% else %}<span class="monto neutro">{{ m.monto|clp }}</span>{% endif %}
+          </div>
+          <div class="pista-mov" aria-hidden="true"><i class="{{ 'ingreso' if m.tipo == 'ingreso' else ('gasto' if m.tipo == 'gasto' else 'otro') }}" style="width: {{ (m.monto * 100 // maximo) }}%"></i></div>
+          <small class="sub">{{ m.fecha|dia_mes }}{% if m.mes_asignado != m.fecha.strftime('%Y-%m') %} (cuenta para {{ m.mes_asignado|mes_nombre }}){% endif %}
+            · {% if m.categoria %}{{ m.categoria.icono ~ ' ' ~ m.categoria.nombre }}{% else %}{{ m.etiqueta_tipo }}{% endif %}
+            · {% if m.tipo == 'pago_tarjeta' %}{{ m.cuenta.nombre }} → {{ m.tarjeta.nombre }}{% elif m.tipo == 'avance' %}{{ m.tarjeta.nombre }} → {{ m.cuenta.nombre }}{% elif m.tarjeta and not m.cuenta %}💳 {{ m.tarjeta.nombre }}{% else %}{{ m.cuenta.nombre if m.cuenta }}{{ ' → ' ~ m.cuenta_destino.nombre if m.cuenta_destino }}{% endif %}
+            {% if m.notas %}· {{ m.notas }}{% endif %}</small>
+        </div>
+        <div class="acciones-fila">
           {% if m.editable %}{{ enlace_icono(url_for('movimientos.editar', id=m.id), 'editar', 'Editar') }}{% endif %}
           {{ boton_icono_post(url_for('movimientos.eliminar', id=m.id), 'eliminar', 'Eliminar', 'peligro',
                               '¿Eliminar toda la compra con tarjeta, con sus cuotas?' if m.compra_tarjeta_id and m.tipo == 'gasto' else '¿Eliminar este movimiento?') }}
-        </td>
-      </tr>
+        </div>
+      </li>
     {% endfor %}
-    </tbody>
-  </table>
-  </div>
-  {% else %}
-    <p class="vacio">No hay movimientos con estos filtros.</p>
-  {% endif %}
-</section>
+    </ul>
+    {% else %}
+      <p class="vacio">No hay movimientos con estos filtros.</p>
+    {% endif %}
+  </section>
+</div>
+
+{# alta rápida de un gasto: en escritorio queda fija abajo; en el celular va al final de la lista #}
+<form method="post" action="{{ url_for('movimientos.rapido') }}" class="panel alta-rapida">
+  <b class="alta-titulo">Alta rápida</b>
+  <label class="campo alta-monto"><span class="etiqueta">Monto</span>
+    <input type="text" inputmode="numeric" data-miles name="monto" placeholder="$0" autocomplete="off" required></label>
+  <label class="campo"><span class="etiqueta">Categoría</span>
+    <select name="categoria_id" required>
+      {% for c in categorias_rapido %}<option value="{{ c.id }}">{{ c.etiqueta }}</option>{% endfor %}
+    </select></label>
+  <label class="campo"><span class="etiqueta">Pagar con</span>
+    <select name="cuenta_id" required>
+      {% for c in cuentas_activas %}<option value="{{ c.id }}" {{ 'selected' if cuenta_principal and c.id == cuenta_principal.id }}>{{ c.nombre }}</option>{% endfor %}
+    </select></label>
+  <label class="campo alta-desc"><span class="etiqueta">Descripción (opcional)</span>
+    <input type="text" name="descripcion" maxlength="200" autocomplete="off"></label>
+  <button class="btn primario">Guardar gasto</button>
+</form>
 {% endblock %}

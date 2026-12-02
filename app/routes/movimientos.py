@@ -134,22 +134,43 @@ def lista():
         fechas.rango_mes(mes)
     except ValueError:
         mes = fechas.mes_clave(hoy())
-    consulta = Movimiento.query.filter(Movimiento.mes == mes)  # todo lo que pertenece al mes, se haya hecho cuando se haya hecho
+    del_mes = Movimiento.query.filter(Movimiento.mes == mes).all()  # todo lo que pertenece al mes, se haya hecho cuando se haya hecho
     filtros = {"categoria": request.args.get("categoria", ""), "cuenta": request.args.get("cuenta", ""),
                "tipo": request.args.get("tipo", "")}
-    if filtros["categoria"].isdigit():
-        consulta = consulta.filter(Movimiento.categoria_id == int(filtros["categoria"]))
+    # filtros de tipo y cuenta: con ellos se calculan también los totales por categoría del costado
+    visibles = del_mes
     if filtros["cuenta"].isdigit():
         cid = int(filtros["cuenta"])
-        consulta = consulta.filter((Movimiento.cuenta_id == cid) | (Movimiento.cuenta_destino_id == cid))
+        visibles = [m for m in visibles if cid in (m.cuenta_id, m.cuenta_destino_id)]
     if filtros["tipo"] in TIPOS_FILTRO:
-        consulta = consulta.filter(Movimiento.tipo == filtros["tipo"])
-    movimientos = consulta.order_by(Movimiento.fecha.desc(), Movimiento.id.desc()).all()
+        visibles = [m for m in visibles if m.tipo == filtros["tipo"]]
+    # categorías del costado: una por categoría general (las subcategorías suman en su general)
+    por_general: dict[int, dict] = {}
+    for m in visibles:
+        if m.categoria is None:
+            continue
+        general = m.categoria.padre or m.categoria
+        fila = por_general.setdefault(general.id, {"categoria": general, "total": 0, "cantidad": 0})
+        fila["total"] += m.monto
+        fila["cantidad"] += 1
+    categorias_lado = sorted(por_general.values(), key=lambda f: (-f["total"], f["categoria"].nombre))
+    n_visibles = len(visibles)
+    categoria_activa = None  # id de la categoría general resaltada
+    if filtros["categoria"].isdigit():
+        elegida = db.session.get(Categoria, int(filtros["categoria"]))
+        if elegida is not None:
+            categoria_activa = (elegida.padre or elegida).id
+            # elegir una categoría general incluye sus subcategorías
+            ids = {elegida.id} | {s.id for s in elegida.subcategorias}
+            visibles = [m for m in visibles if m.categoria_id in ids]
+    movimientos = sorted(visibles, key=lambda m: (m.fecha, m.id), reverse=True)
     return render_template(
         "movimientos/lista.html", movimientos=movimientos, mes=mes, filtros=filtros,
-        mes_ant=fechas.mes_anterior(mes), mes_sig=fechas.mes_despues(mes),
-        total_ingresos=sum(m.monto for m in movimientos if m.tipo == "ingreso"),
-        total_gastos=sum(m.monto for m in movimientos if m.tipo == "gasto"),
+        mes_ant=fechas.mes_anterior(mes), mes_sig=fechas.mes_despues(mes), n_mes=len(del_mes), n_visibles=n_visibles,
+        total_ingresos=sum(m.monto for m in del_mes if m.tipo == "ingreso"),
+        total_gastos=sum(m.monto for m in del_mes if m.tipo == "gasto"),
+        total_transferencias=sum(m.monto for m in del_mes if m.tipo == "transferencia"),
+        categorias_lado=categorias_lado, categoria_activa=categoria_activa,
         categorias=Categoria.query.order_by(Categoria.tipo, Categoria.nombre).all(),
         cuentas=Cuenta.query.order_by(Cuenta.nombre).all(),
     )
