@@ -107,7 +107,7 @@ small, .sub { color: var(--tinta-suave); font-size: .82rem; }
 .btn-icono.primario:hover { background: var(--acento-hover); border-color: var(--acento-hover); color: var(--sobre-acento); }
 .ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .resumen-filtro { display: flex; gap: 1.2rem; flex-wrap: wrap; margin: 0 0 .6rem; }
-.etiqueta-estado { font-size: .72rem; padding: .1rem .5rem; border-radius: 99px; border: 1px solid var(--borde); color: var(--tinta-suave); }
+.etiqueta-estado { font-size: .75rem; padding: .1rem .5rem; border-radius: 99px; border: 1px solid var(--borde); color: var(--tinta-suave); }
 .etiqueta-estado.pagado { color: var(--ok); border-color: var(--ok); }
 .etiqueta-estado.pendiente { color: var(--aviso); border-color: var(--aviso); }
 .etiqueta-estado.vencido { color: var(--urgente); border-color: var(--urgente); }
