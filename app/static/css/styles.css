@@ -556,3 +556,7 @@ code { overflow-wrap: anywhere; }
 }
 /* escritorio: la barra «Alta rápida» queda fija abajo; la lista deja un margen para que su última fila nunca quede debajo */
 @media (min-width: 761px) { .lista-mov { margin-bottom: 1rem; } .en-movimientos .mov-pagina, .en-movimientos main { scroll-padding-bottom: 7rem; } }
+
+/* Gastos programados: formulario por secciones (como la maqueta A) */
+.rejilla-form .sec-form { margin: .4rem 0 0; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--tinta-suave); border-bottom: 1px solid var(--borde); padding-bottom: .3rem; }
+.rejilla-form .sec-form:first-child { margin-top: 0; }

@@ -8,18 +8,16 @@
   <a class="btn secundario con-ico" href="{{ url_for('programados.lista') }}" title="Volver" aria-label="Volver">{{ ico_btn('volver', 'Volver') }}</a>
 </div>
 
-<section class="panel">
-  <h2>Estimación del próximo mes</h2>
-  <p class="resumen-filtro">
-    <span>Estimado: <strong>{{ estimado_proximo|clp }}</strong></span>
-    {% if promedio_total is not none %}<span>Promedio de todo el historial: <strong>{{ promedio_total|clp }}</strong></span>{% endif %}
-  </p>
-  <p class="ayuda">
-    {% if pagadas %}Se calcula con el promedio de los últimos {{ ventana }} meses pagados (cámbialo en
-      <a href="{{ url_for('configuracion.seccion', clave='parametros') }}">Configuración → Parámetros</a>).
-    {% else %}Aún no hay meses pagados: se usa el monto estimado inicial ({{ gasto.monto|clp }}).{% endif %}
-  </p>
-</section>
+<div class="cifras-mov tres-prog">
+  <div class="cifra"><span class="sub">Estimado próximo mes</span><strong class="monto">{{ estimado_proximo|clp }}</strong></div>
+  <div class="cifra"><span class="sub">Promedio de todo el historial</span><strong class="monto">{% if promedio_total is not none %}{{ promedio_total|clp }}{% else %}—{% endif %}</strong></div>
+  <div class="cifra"><span class="sub">Meses pagados</span><strong class="monto">{{ pagadas|length }}</strong></div>
+</div>
+<p class="ayuda" style="margin:-.2rem 0 1rem">
+  {% if pagadas %}El estimado se calcula con el promedio de los últimos {{ ventana }} meses pagados (cámbialo en
+    <a href="{{ url_for('configuracion.seccion', clave='parametros') }}">Configuración → Parámetros</a>).
+  {% else %}Aún no hay meses pagados: se usa el monto estimado inicial ({{ gasto.monto|clp }}).{% endif %}
+</p>
 
 <section class="panel">
   <h2>Historial de pagos</h2>
