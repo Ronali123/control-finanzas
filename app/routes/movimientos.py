@@ -2,7 +2,7 @@
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from ..db import db
-from ..models import Categoria, CompraTarjeta, Cuenta, IngresoProgramado, Movimiento, TarjetaCredito
+from ..models import AhorroGuardado, Categoria, CompraTarjeta, Cuenta, IngresoProgramado, InstanciaGastoProgramado, Movimiento, TarjetaCredito
 from ..reloj import hoy
 from ..services import ahorro, consultas, fechas, programados, tarjetas, validacion as v
 from ..services.programados import ErrorNegocio
@@ -166,8 +166,16 @@ def lista():
             ids = {elegida.id} | {s.id for s in elegida.subcategorias}
             visibles = [m for m in visibles if m.categoria_id in ids]
     movimientos = sorted(visibles, key=lambda m: (m.fecha, m.id), reverse=True)
+    # los pagos de gastos programados y el ahorro guardado tienen reglas propias: no se editan desde aquí
+    ids = [m.id for m in movimientos]
+    con_regla_propia = set()
+    if ids:
+        con_regla_propia |= {i for (i,) in db.session.query(InstanciaGastoProgramado.movimiento_id)
+                             .filter(InstanciaGastoProgramado.movimiento_id.in_(ids))}
+        con_regla_propia |= {i for (i,) in db.session.query(AhorroGuardado.movimiento_id)
+                             .filter(AhorroGuardado.movimiento_id.in_(ids))}
     return render_template(
-        "movimientos/lista.html", movimientos=movimientos, mes=mes, filtros=filtros,
+        "movimientos/lista.html", movimientos=movimientos, con_regla_propia=con_regla_propia, mes=mes, filtros=filtros,
         mes_ant=fechas.mes_anterior(mes), mes_sig=fechas.mes_despues(mes), n_mes=len(del_mes), n_visibles=n_visibles,
         total_ingresos=sum(m.monto for m in del_mes if m.tipo == "ingreso"),
         total_gastos=sum(m.monto for m in del_mes if m.tipo == "gasto"),

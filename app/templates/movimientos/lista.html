@@ -94,7 +94,7 @@
             {% if m.notas %}· {{ m.notas }}{% endif %}</small>
         </div>
         <div class="acciones-fila">
-          {% if m.editable %}{{ enlace_icono(url_for('movimientos.editar', id=m.id), 'editar', 'Editar') }}{% endif %}
+          {% if m.editable and m.id not in con_regla_propia %}{{ enlace_icono(url_for('movimientos.editar', id=m.id), 'editar', 'Editar') }}{% endif %}
           {{ boton_icono_post(url_for('movimientos.eliminar', id=m.id), 'eliminar', 'Eliminar', 'peligro',
                               '¿Eliminar toda la compra con tarjeta, con sus cuotas?' if m.compra_tarjeta_id and m.tipo == 'gasto' else '¿Eliminar este movimiento?') }}
         </div>

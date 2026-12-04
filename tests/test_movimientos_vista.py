@@ -47,3 +47,25 @@ def test_filtrar_por_categoria_de_gasto_resalta_la_cifra_de_gastos(client, base)
     assert any(parte.startswith("activa") and "Gastos" in parte[:200] for parte in gastos)
     sin_filtro = client.get("/movimientos/?mes=2026-10").get_data(as_text=True)
     assert 'class="cifra activa' not in sin_filtro
+
+
+def test_la_lista_no_ofrece_editar_en_pagos_programados_y_la_edicion_directa_avisa(client, base):
+    """Un pago de gasto programado no se edita en Movimientos: no hay lápiz y, por URL, avisa sin error."""
+    from datetime import date
+    from app.models import GastoProgramado, InstanciaGastoProgramado, Movimiento
+    from app.db import db
+    gp = GastoProgramado(nombre="Internet", monto=20000, dia_vencimiento=5, categoria_id=base["internet"].id, tipo="fijo")
+    db.session.add(gp)
+    libre = Movimiento(fecha=date(2026, 10, 3), monto=1000, descripcion="Libre", tipo="gasto",
+                       cuenta_id=base["principal"].id, categoria_id=base["supermercado"].id, mes="2026-10")
+    pagado = Movimiento(fecha=date(2026, 10, 5), monto=20000, descripcion="Internet", tipo="gasto",
+                        cuenta_id=base["principal"].id, categoria_id=base["internet"].id, mes="2026-10")
+    db.session.add_all([libre, pagado]); db.session.flush()
+    db.session.add(InstanciaGastoProgramado(gasto_programado_id=gp.id, mes="2026-10", monto_estimado=20000,
+                                            monto_real=20000, estado="pagado", movimiento_id=pagado.id))
+    db.session.commit()
+    html = client.get("/movimientos/?mes=2026-10").get_data(as_text=True)
+    assert f"/movimientos/{libre.id}/editar" in html
+    assert f"/movimientos/{pagado.id}/editar" not in html
+    r = client.get(f"/movimientos/{pagado.id}/editar")
+    assert r.status_code == 302
