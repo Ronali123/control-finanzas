@@ -37,7 +37,7 @@ def index():
         resumen["resultado"].disponible_real, semaforo.color if semaforo else None,
         resumen_dashboard.boletas_pagadas(mes), sum(1 for v in vencimientos if v["vencido"]))
     return render_template(
-        "dashboard.html", semaforo=semaforo, acumulado=acumulado, alertas=alertas,
+        "dashboard.html", partidas=consultas.partidas_de_cifras(fecha_hoy, mes), semaforo=semaforo, acumulado=acumulado, alertas=alertas,
         top_gastos=resumen_dashboard.top_gastos(mes, fecha_hoy),
         r=resumen["resultado"], e=resumen["entrada"], mes=mes, mes_activo=activo,
         mes_anterior=fechas.mes_anterior(mes), mes_siguiente=fechas.mes_despues(mes),

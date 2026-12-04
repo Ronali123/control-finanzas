@@ -4,6 +4,23 @@
 {% block clase_main %}contenedor ancho{% endblock %}
 {% block atributos_cuerpo %}class="en-dashboard"{% endblock %}
 
+{% macro detalle_cifra(titulo, lista, total) %}
+  <details class="det-cifra">
+    <summary>¿De qué se compone? ({{ lista|length }})</summary>
+    {% if lista %}
+    <ul>
+      {% for p in lista %}
+      <li>
+        <span class="d-fecha">{{ p.fecha|dia_mes }}</span>
+        <span class="d-desc">{{ p.descripcion }}<small>Afecta a {{ p.mes|mes_nombre }}{% if p.tarjeta %} · 💳 {{ p.tarjeta }}{% endif %}{% if p.anterior %} · <em class="rotulo-anterior">mes anterior</em>{% endif %}</small></span>
+        <b class="d-monto">{{ p.monto|clp }}</b>
+      </li>
+      {% endfor %}
+      <li class="d-total"><span class="d-desc">Suma</span><b class="d-monto">{{ total|clp }}</b></li>
+    </ul>
+    {% else %}<p class="res-ayuda">No hay partidas en esta cifra.</p>{% endif %}
+  </details>
+{% endmacro %}
 {% block contenido %}
 <div class="cuerpo-dash">
 <aside class="res" aria-label="Resumen del mes">
@@ -33,7 +50,9 @@
   <hr>
   <div class="l"><span>Ingresos del mes<small>{{ e.ingresos_recibidos|clp }} recibidos · {{ e.ingresos_esperados|clp }} esperados</small></span><b>{{ r.ingresos_total|clp }}</b></div>
   <div class="l"><span>Gastado hasta hoy<small>Dinero que ya salió este mes</small></span><b>{{ e.gastado_hasta_hoy|clp }}</b></div>
+  {{ detalle_cifra('Gastado', partidas.gastado, e.gastado_hasta_hoy) }}
   <div class="l"><span>Comprometido pendiente<small>Programados sin pagar{% if cuotas_tarjeta.por_pagar %} + {{ cuotas_tarjeta.por_pagar|clp }} por pagar con tarjeta{% endif %}</small></span><b>{{ e.comprometido_pendiente|clp }}</b></div>
+  {{ detalle_cifra('Comprometido', partidas.comprometido, e.comprometido_pendiente) }}
   <div class="l"><span>Ahorro planificado</span><b>{{ e.ahorro_planificado|clp }}</b></div>
   {% if mes == mes_activo %}<div class="l"><span>Saldo en banco{% if principal %}<small>{{ principal.nombre }}</small>{% endif %}</span><b>{{ saldo_principal|clp }}{% if saldo_principal < 0 %} <span class="pildora p-ur">Negativo</span>{% endif %}</b></div>{% else %}<p class="res-ayuda">El saldo real en banco solo se muestra para el mes en curso ({{ mes_activo|mes_nombre }}).</p>{% endif %}
   <button class="btn gasto-res" type="button" data-abrir-rapido>+ Gasto</button>

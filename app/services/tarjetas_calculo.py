@@ -130,7 +130,25 @@ def aplicar_pagos(cargos: list[Hecho], pagos: list[Hecho], mes_objetivo: str,
     Así un pago nunca se cuenta dos veces: lo de meses anteriores ya se descontó cuando se compró.
     `meses` (opcional) dice a qué mes afecta cada hecho, por (fecha, orden); sin dato, el mes de su fecha.
     """
+    return aplicar_pagos_detallado(cargos, pagos, mes_objetivo, meses)[0]
+
+
+@dataclass(frozen=True)
+class DetallePagos:
+    """Las partidas que forman las cifras de `AplicacionPagos` (para explicarlas en pantalla)."""
+    # (fecha_pago, orden_pago, fecha_cargo, orden_cargo, monto): parte de un pago que cubrió un cargo del mes
+    cubierto: list
+    # (fecha_pago, orden_pago, monto): parte de un pago del mes que no cubre nada registrado
+    exceso: list
+    # (fecha_cargo, orden_cargo, monto_que_falta): cargos del mes que siguen sin pagar
+    por_pagar: list
+
+
+def aplicar_pagos_detallado(cargos: list[Hecho], pagos: list[Hecho], mes_objetivo: str,
+                            meses: dict | None = None) -> tuple[AplicacionPagos, DetallePagos]:
+    """Igual que `aplicar_pagos`, y además devuelve las partidas que suman cada cifra."""
     meses = meses or {}
+    cubierto, exceso_det = [], []
 
     def mes_de(fecha, orden):
         return meses.get((fecha, orden)) or _mes_de(fecha)
@@ -150,10 +168,13 @@ def aplicar_pagos(cargos: list[Hecho], pagos: list[Hecho], mes_objetivo: str,
             if mes_de(fecha, orden) == mes_objetivo:
                 if mes_de(c[0], c[1]) == mes_objetivo:
                     pagado_mes += usado
+                    cubierto.append((fecha, orden, c[0], c[1], usado))
                 elif mes_de(c[0], c[1]) < mes_objetivo:
                     liberado += usado
         if resto and mes_de(fecha, orden) == mes_objetivo:
             exceso += resto
+            exceso_det.append((fecha, orden, resto))
     del_mes = [c for c in pendientes if mes_de(c[0], c[1]) == mes_objetivo]
     cargos_mes = sum(m for f, o, m in cargos if mes_de(f, o) == mes_objetivo)
-    return AplicacionPagos(cargos_mes, pagado_mes, liberado, exceso, sum(c[2] for c in del_mes))
+    resultado = AplicacionPagos(cargos_mes, pagado_mes, liberado, exceso, sum(c[2] for c in del_mes))
+    return resultado, DetallePagos(cubierto, exceso_det, [(c[0], c[1], c[2]) for c in del_mes if c[2] > 0])

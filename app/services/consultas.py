@@ -87,6 +87,27 @@ def resumen_mes(hoy: date, mes: str | None = None) -> dict:
     }
 
 
+def partidas_de_cifras(hoy: date, mes: str) -> dict:
+    """Las partidas que forman «Gastado hasta hoy» y «Comprometido pendiente» del Dashboard (misma lógica que `resumen_mes`).
+
+    Cada partida: fecha, descripcion, mes (el que afecta), monto, tarjeta (o None) y `anterior` (su mes es anterior al
+    del Dashboard). La suma de cada lista es exactamente la cifra mostrada."""
+    de_tarjetas = tarjetas.partidas_del_mes(mes, hoy)
+    gastado = [{"fecha": m.fecha, "descripcion": m.descripcion, "mes": m.mes_asignado, "monto": m.monto, "tarjeta": None}
+               for m in Movimiento.query.filter(Movimiento.tipo == "gasto", Movimiento.tarjeta_id.is_(None),
+                                                Movimiento.mes == mes, Movimiento.fecha <= hoy).all()]
+    gastado += de_tarjetas["gastado"]
+    comprometido = [{"fecha": i.fecha_vencimiento, "descripcion": i.gasto_programado.nombre + " (programado)", "mes": i.mes,
+                     "monto": i.monto_estimado, "tarjeta": None}
+                    for i in InstanciaGastoProgramado.query.filter_by(mes=mes, estado="pendiente").all()]
+    comprometido += de_tarjetas["por_pagar"]
+    for lista in (gastado, comprometido):
+        lista.sort(key=lambda p: (p["fecha"], p["descripcion"]))
+        for p in lista:
+            p["anterior"] = p["mes"] < mes
+    return {"gastado": gastado, "comprometido": comprometido}
+
+
 def gastos_del_mes(mes: str, hasta: date | None = None) -> list[dict]:
     """Gasto por categoría de lo que pertenece a `mes` (y, si se indica, ocurrido hasta esa fecha)."""
     filtros = [Movimiento.mes == mes]

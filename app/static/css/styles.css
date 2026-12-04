@@ -560,3 +560,15 @@ code { overflow-wrap: anywhere; }
 /* Gastos programados: formulario por secciones (como la maqueta A) */
 .rejilla-form .sec-form { margin: .4rem 0 0; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--tinta-suave); border-bottom: 1px solid var(--borde); padding-bottom: .3rem; }
 .rejilla-form .sec-form:first-child { margin-top: 0; }
+
+/* Dashboard: «¿De qué se compone?» bajo cada cifra del resumen */
+.det-cifra { margin-top: -.5rem; font-size: .85rem; }
+.det-cifra summary { cursor: pointer; color: var(--marca); min-height: 28px; display: flex; align-items: center; }
+.det-cifra ul { list-style: none; margin: .4rem 0 0; padding: 0; border-top: 1px solid var(--riel-activo); }
+.det-cifra li { display: grid; grid-template-columns: 3.4rem 1fr auto; gap: .5rem; padding: .4rem 0; border-bottom: 1px solid var(--riel-activo); align-items: baseline; }
+.det-cifra .d-desc { min-width: 0; overflow-wrap: anywhere; }
+.det-cifra .d-desc small { display: block; font-size: .78rem; color: var(--riel-texto); }
+.det-cifra .d-monto { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.det-cifra .d-total { grid-template-columns: 1fr auto; font-weight: 700; border-bottom: 0; }
+.rotulo-anterior { font-style: normal; font-weight: 700; color: var(--aviso); background: var(--aviso-suave); border-radius: 6px; padding: 0 .35rem; }
+@media (max-width: 760px) { .det-cifra summary { min-height: 44px; } }

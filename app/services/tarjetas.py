@@ -337,6 +337,35 @@ def tarjetas_del_mes(mes: str, hoy: date) -> TarjetasDelMes:
     return resultado
 
 
+def partidas_del_mes(mes: str, hoy: date) -> dict:
+    """Las partidas de tarjeta que forman «gastado» y «por pagar» del mes (las mismas que suma `tarjetas_del_mes`).
+
+    Devuelve {"gastado": [...], "por_pagar": [...]}; cada partida es un dict con fecha, descripcion, mes, monto, tarjeta."""
+    gastado, por_pagar = [], []
+    for tarjeta in TarjetaCredito.query.filter_by(activa=True).all():
+        cargos, pagos = cargos_y_pagos(tarjeta, hoy)
+        movs = {m.id: m for m in Movimiento.query.filter(Movimiento.tarjeta_id == tarjeta.id).all()}
+        meses = {(m.fecha, m.id): m.mes for m in movs.values() if m.mes is not None}
+        _, det = calc.aplicar_pagos_detallado(cargos, pagos, mes, meses)
+        for fecha_p, orden_p, _fc, orden_c, monto in det.cubierto:
+            pago, compra = movs[orden_p], movs[orden_c]
+            gastado.append({"fecha": fecha_p, "descripcion": f"{pago.descripcion} (cubre «{compra.descripcion}»)",
+                            "mes": pago.mes_asignado, "monto": monto, "tarjeta": tarjeta.nombre})
+        for fecha_p, orden_p, monto in det.exceso:
+            pago = movs[orden_p]
+            gastado.append({"fecha": fecha_p, "descripcion": f"{pago.descripcion} (deuda anterior o sin registrar)",
+                            "mes": pago.mes_asignado, "monto": monto, "tarjeta": tarjeta.nombre})
+        for m in movs.values():
+            if m.tipo == "pago_tarjeta" and m.tipo_pago == "facturacion" and m.mes_asignado == mes:
+                gastado.append({"fecha": m.fecha, "descripcion": m.descripcion, "mes": m.mes_asignado,
+                                "monto": m.monto, "tarjeta": tarjeta.nombre})
+        for fecha_c, orden_c, monto in det.por_pagar:
+            c = movs[orden_c]
+            por_pagar.append({"fecha": fecha_c, "descripcion": c.descripcion, "mes": c.mes_asignado,
+                              "monto": monto, "tarjeta": tarjeta.nombre})
+    return {"gastado": gastado, "por_pagar": por_pagar}
+
+
 def explicar_pago(antes: TarjetasDelMes, despues: TarjetasDelMes) -> list[str]:
     """Dice, con palabras simples, a dónde fue un pago de tarjeta y si cambió el disponible del mes.
 
