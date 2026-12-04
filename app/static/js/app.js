@@ -46,10 +46,16 @@
       });
     });
     document.getElementById('cerrar-rapido').addEventListener('click', function () { dialogo.close(); });
-    dialogo.addEventListener('click', function (e) {
+    // Se cierra solo al pulsar el fondo oscuro (el clic cae sobre el propio <dialog>, fuera de su caja).
+    // Antes se comparaban coordenadas: un clic sin coordenadas (0,0), como el que generan algunos
+    // navegadores al elegir una opción de una lista o al activar con el teclado, contaba como «fuera».
+    var pulsoEnFondo = false;
+    function fueraDeCaja(e) {
       var r = dialogo.getBoundingClientRect();
-      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialogo.close();
-    });
+      return e.target === dialogo && e.detail !== 0 && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+    }
+    dialogo.addEventListener('mousedown', function (e) { pulsoEnFondo = fueraDeCaja({ target: e.target, detail: 1, clientX: e.clientX, clientY: e.clientY }); });
+    dialogo.addEventListener('click', function (e) { if (pulsoEnFondo && fueraDeCaja(e)) dialogo.close(); pulsoEnFondo = false; });
   }
 
   // --- separador de miles mientras se escribe (el servidor también acepta números sin formato) ---

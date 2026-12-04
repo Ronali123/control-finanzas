@@ -25,7 +25,7 @@
     document.body.appendChild(dialogo);
     marco = dialogo.querySelector('iframe');
     dialogo.querySelector('.cerrar-dialogo').addEventListener('click', function () { dialogo.close(); });
-    dialogo.addEventListener('click', function (e) { if (e.target === dialogo) dialogo.close(); });
+    dialogo.addEventListener('click', function (e) { if (e.target === dialogo && e.detail !== 0) dialogo.close(); });
     dialogo.addEventListener('close', function () { marco.src = 'about:blank'; });
     marco.addEventListener('load', alCargar);
   }
