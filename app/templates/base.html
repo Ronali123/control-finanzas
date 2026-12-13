@@ -89,6 +89,16 @@
   <script src="{{ url_for('static', filename='js/selector_categoria.js') }}"></script>
   <script src="{{ url_for('static', filename='js/modal_edicion.js') }}"></script>
   <script src="{{ url_for('static', filename='js/selector_emoji.js') }}"></script>
+  <script>
+    /* Solo en la app de escritorio (pywebview): los enlaces a otros sitios se abren en el navegador del sistema */
+    window.addEventListener('pywebviewready', function () {
+      function ext(u) { try { return new URL(u, location.href).origin !== location.origin; } catch (e) { return false; } }
+      document.addEventListener('click', function (e) {
+        var a = e.target.closest && e.target.closest('a[href]');
+        if (a && (ext(a.href) || a.target === '_blank') && /^https?:/i.test(a.href)) { e.preventDefault(); window.pywebview.api.abrir_externo(a.href); }
+      }, true);
+    });
+  </script>
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('{{ url_for("pwa.sw") }}', { scope: '/' }).catch(function () {});</script>
   {% block scripts %}{% endblock %}
 </body>

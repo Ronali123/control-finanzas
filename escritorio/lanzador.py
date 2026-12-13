@@ -2,7 +2,7 @@
 
 - Dirección: variable FINANZAS_URL, o «url» en escritorio.json junto al ejecutable, o la de producción.
 - Una sola instancia por carpeta de instalación (si ya está abierta, la trae al frente).
-- Perfil persistente en %LOCALAPPDATA%\ControlFinanzas (FINANZAS_DATA lo cambia): la sesión de 90 días sobrevive entre aperturas.
+- Perfil persistente en %LOCALAPPDATA%/ControlFinanzas (FINANZAS_DATA lo cambia): la sesión de 90 días sobrevive entre aperturas.
 - Sin conexión: página local con botón «Reintentar». Los enlaces a otros sitios se abren en el navegador.
 """
 import ctypes
@@ -11,6 +11,7 @@ import json
 import os
 import sys
 import threading
+import time
 import urllib.error
 import urllib.request
 import webbrowser
@@ -21,6 +22,7 @@ TITULO = "Control de Finanzas"
 URL_POR_DEFECTO = "https://control-finanzas-dc.vercel.app"
 MINIMO = (360, 600)
 TAMANO_INICIAL = (1280, 860)
+VERSION = "0.1.1"
 
 
 def carpeta_exe() -> Path:
@@ -59,7 +61,7 @@ def registrar(mensaje: str) -> None:
 def tomar_instancia() -> bool:
     """Mutex con nombre ligado a la carpeta de instalación: otra copia (p. ej. la de prueba) no choca con la real."""
     huella = hashlib.sha1(str(carpeta_exe()).lower().encode("utf-8")).hexdigest()[:12]
-    ctypes.windll.kernel32.CreateMutexW(None, False, f"Local\ControlFinanzas-{huella}")
+    ctypes.windll.kernel32.CreateMutexW(None, False, rf"Local\ControlFinanzas-{huella}")
     return ctypes.windll.kernel32.GetLastError() != 183  # ERROR_ALREADY_EXISTS
 
 
@@ -87,23 +89,22 @@ button{font:inherit;font-weight:700;min-height:48px;padding:0 1.6rem;border:0;bo
 <body><main><h1>Sin conexión</h1><p>No se pudo conectar con Control de Finanzas (__URL__). Revisa tu internet y vuelve a intentarlo.</p>
 <button type="button" onclick="pywebview.api.reintentar()">Reintentar</button><p id="m" style="margin-top:1rem"></p></main></body></html>"""
 
-# Se inyecta en cada página cargada: los enlaces a otros sitios y window.open salen al navegador del sistema.
-JS_EXTERNOS = """(function(){if(window.__finanzasExternos)return;window.__finanzasExternos=true;
-function ext(u){try{return new URL(u,location.href).origin!==location.origin}catch(e){return false}}
-document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(a&&(ext(a.href)||a.target==='_blank')&&/^https?:/i.test(a.href)){e.preventDefault();pywebview.api.abrir_externo(a.href)}},true);
-var wo=window.open;window.open=function(u){if(u&&/^https?:/i.test(u)){pywebview.api.abrir_externo(new URL(u,location.href).href);return null}return wo.apply(window,arguments)}})();"""
-
-
 class Api:
+    """Lo que la página puede llamar (pywebview.api.*).
+
+    IMPORTANTE: pywebview recorre los atributos públicos de este objeto para exponerlos a JavaScript. Si uno de ellos fuera
+    la ventana, recorrería sus objetos nativos de WebView2 (recursión infinita fuera del hilo de la interfaz): la ventana se
+    congelaba al cargar cada página. Por eso los datos internos llevan «_» (pywebview los ignora)."""
+
     def __init__(self, url: str):
-        self.url = url
-        self.ventana = None
+        self._url = url
+        self._ventana = None
 
     def reintentar(self):
-        if respondio(self.url):
-            self.ventana.load_url(self.url)
+        if respondio(self._url):
+            self._ventana.load_url(self._url)
         else:
-            self.ventana.evaluate_js("document.getElementById('m').textContent='Todavía sin conexión.'")
+            self._ventana.evaluate_js("document.getElementById('m').textContent='Todavía sin conexión.'")
 
     def abrir_externo(self, enlace: str):
         if urlparse(enlace).scheme in ("http", "https"):
@@ -128,27 +129,37 @@ def main() -> int:
     api = Api(url)
     ancho, alto = leer_tamano()
     conectado = respondio(url)
+    registrar(f"inicio v{VERSION}")
     ventana = webview.create_window(TITULO, url if conectado else None, html=None if conectado else PAGINA_SIN_CONEXION.replace("__URL__", url),
                                     width=ancho, height=alto, min_size=MINIMO, js_api=api)
-    api.ventana = ventana
+    api._ventana = ventana
+
+    tamano = {"ancho": ancho, "alto": alto}
+
+    def al_cambiar_tamano(w, h):
+        tamano["ancho"], tamano["alto"] = int(w), int(h)
 
     def al_cargar():
-        if conectado or ventana.get_current_url() not in (None, "about:blank"):
-            try:
-                ventana.evaluate_js(JS_EXTERNOS)
-            except Exception as error:  # noqa: BLE001
-                registrar(f"JS externos: {error}")
+        registrar("página cargada")           # solo se anota: nada de evaluate_js aquí (bloqueaba WebView2)
 
     def al_cerrar():
+        registrar("cerrando")
         try:
-            (carpeta_datos() / "ventana.json").write_text(json.dumps({"ancho": ventana.width, "alto": ventana.height}), encoding="utf-8")
+            (carpeta_datos() / "ventana.json").write_text(json.dumps(tamano), encoding="utf-8")   # sin leer la ventana
         except OSError:
             pass
+        # si algo impide terminar (hilos de WebView2 colgados), a los 5 s se sale a la fuerza
+        temporizador = threading.Timer(5.0, lambda: (registrar("cierre forzado a los 5 s"), os._exit(0)))
+        temporizador.daemon = True
+        temporizador.start()
 
     ventana.events.loaded += al_cargar
+    ventana.events.resized += al_cambiar_tamano
     ventana.events.closing += al_cerrar
     registrar(f"abriendo {url} (conexión: {conectado})")
+    inicio = time.time()
     webview.start(storage_path=str(carpeta_datos() / "perfil"), private_mode=False)
+    registrar(f"cerrada tras {time.time() - inicio:.0f} s")
     return 0
 
 
