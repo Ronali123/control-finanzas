@@ -67,8 +67,6 @@ def leer_formulario(form, existente: Movimiento | None = None) -> dict:
 
 def _leer_compra_con_tarjeta(form, datos: dict, existente) -> dict:
     """Gasto pagado con tarjeta: contado o en cuotas. Devuelve lo que necesita `tarjetas.registrar_compra`."""
-    if existente is not None:
-        raise ErrorValidacion("Un gasto ya registrado no puede cambiarse a tarjeta: bórralo y regístralo de nuevo.")
     texto = str(form.get("tarjeta_id") or "")
     tarjeta = db.session.get(TarjetaCredito, int(texto)) if texto.isdigit() else None
     if tarjeta is None or not tarjeta.activa:
@@ -95,9 +93,13 @@ def _guardar(datos: dict, texto: str) -> None:
         db.session.commit()
         flash(texto, "ok")
         return
-    resultado = tarjetas.registrar_compra(**compra)
+    _avisar_compra(tarjetas.registrar_compra(**compra))
+
+
+def _avisar_compra(resultado, prefijo: str = "") -> None:
+    """Avisos al usuario tras registrar una compra con tarjeta."""
     en_cuotas = resultado.compra.num_cuotas > 1
-    mensaje = "Compra en cuotas registrada (solo informativa)." if en_cuotas else "Compra con tarjeta registrada."
+    mensaje = prefijo + ("Compra en cuotas registrada (solo informativa)." if en_cuotas else "Compra con tarjeta registrada.")
     cargo = resultado.primer_cargo
     if cargo is not None:
         p = cargo.periodo
@@ -215,12 +217,25 @@ def editar(id: int):
         return redirect(url_for("movimientos.lista"))
     if request.method == "POST":
         try:
-            for campo, valor in leer_formulario(request.form, movimiento).items():
+            datos = leer_formulario(request.form, movimiento)
+            if "compra" in datos:
+                # el gasto pasa a tarjeta: se borra el original y se crea la compra, todo en una sola transacción
+                # (si algo falla, el gasto original queda intacto)
+                try:
+                    db.session.delete(movimiento)
+                    resultado = tarjetas.registrar_compra(**datos["compra"], confirmar=False)
+                    db.session.commit()
+                except Exception:
+                    db.session.rollback()
+                    raise
+                _avisar_compra(resultado, "El gasto pasó a tarjeta de crédito. ")
+                return redirect(url_for("movimientos.lista"))
+            for campo, valor in datos.items():
                 setattr(movimiento, campo, valor)
             db.session.commit()
             flash("Movimiento actualizado.", "ok")
             return redirect(url_for("movimientos.lista"))
-        except ErrorValidacion as error:
+        except (ErrorValidacion, ErrorNegocio) as error:
             flash(str(error), "error")
         valores = request.form
     else:

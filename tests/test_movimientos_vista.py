@@ -69,3 +69,92 @@ def test_la_lista_no_ofrece_editar_en_pagos_programados_y_la_edicion_directa_avi
     assert f"/movimientos/{pagado.id}/editar" not in html
     r = client.get(f"/movimientos/{pagado.id}/editar")
     assert r.status_code == 302
+
+
+# --- editar un gasto de cuenta y pasarlo a tarjeta -------------------------------------------
+
+def _gasto_de_cuenta(base, monto=30000, desc="Cena"):
+    from datetime import date
+    from app.db import db
+    from app.models import Movimiento
+    m = Movimiento(fecha=date(2026, 10, 3), monto=monto, descripcion=desc, tipo="gasto", cuenta_id=base["principal"].id,
+                   categoria_id=base["supermercado"].id, mes="2026-09")
+    db.session.add(m)
+    db.session.commit()
+    return m
+
+
+def _datos_edicion(base, m, tarjeta, **extra):
+    d = {"tipo": "gasto", "fecha": m.fecha.isoformat(), "mes": m.mes, "monto": str(m.monto), "descripcion": m.descripcion,
+         "categoria_id": str(m.categoria_id), "medio": "tarjeta", "tarjeta_id": str(tarjeta.id), "forma": "contado"}
+    d.update(extra)
+    return d
+
+
+def _tarjeta():
+    from app.db import db
+    from app.models import TarjetaCredito
+    t = TarjetaCredito(nombre="Visa", banco="X", cupo_total=1_000_000, dia_cierre=20, dia_vencimiento=5)
+    db.session.add(t)
+    db.session.commit()
+    return t
+
+
+def test_el_formulario_de_edicion_de_un_gasto_ofrece_pagar_con_tarjeta(client, base):
+    _tarjeta()
+    m = _gasto_de_cuenta(base)
+    html = client.get(f"/movimientos/{m.id}/editar").get_data(as_text=True)
+    assert 'name="medio" value="tarjeta"' in html
+
+
+def test_editar_un_gasto_a_tarjeta_contado_conserva_los_datos_y_no_duplica(client, base):
+    from app.models import Movimiento, CompraTarjeta
+    t = _tarjeta()
+    m = _gasto_de_cuenta(base)
+    r = client.post(f"/movimientos/{m.id}/editar", data=_datos_edicion(base, m, t), follow_redirects=True)
+    assert "pasó a tarjeta" in r.get_data(as_text=True)
+    nuevos = Movimiento.query.filter_by(descripcion="Cena").all()
+    assert len(nuevos) == 1
+    n = nuevos[0]
+    assert (n.tarjeta_id, n.cuenta_id, n.monto, str(n.fecha), n.mes, n.categoria_id) == (
+        t.id, None, 30000, "2026-10-03", "2026-09", base["supermercado"].id)
+    assert CompraTarjeta.query.count() == 1
+
+
+def test_editar_un_gasto_a_tarjeta_en_cuotas(client, base):
+    from app.models import Movimiento, CompraTarjeta
+    t = _tarjeta()
+    m = _gasto_de_cuenta(base, monto=90000)
+    client.post(f"/movimientos/{m.id}/editar", data=_datos_edicion(base, m, t, forma="cuotas", cuotas="3", valor_cuota="30.000"))
+    c = CompraTarjeta.query.one()
+    assert (c.num_cuotas, c.monto_total, c.valor_cuota) == (3, 90000, 30000)
+    assert Movimiento.query.filter_by(compra_tarjeta_id=c.id).count() == 1
+
+
+def test_si_falla_la_validacion_el_gasto_original_queda_intacto(client, base):
+    from app.models import Movimiento, CompraTarjeta
+    t = _tarjeta()
+    m = _gasto_de_cuenta(base)
+    r = client.post(f"/movimientos/{m.id}/editar", data=_datos_edicion(base, m, t, forma="cuotas", cuotas="1"), follow_redirects=True)
+    assert r.status_code == 200
+    original = Movimiento.query.get(m.id)
+    assert original is not None and original.cuenta_id == base["principal"].id and original.tarjeta_id is None
+    assert CompraTarjeta.query.count() == 0
+
+
+def test_pasar_a_tarjeta_no_cuenta_doble_en_el_disponible(client, base):
+    from datetime import date
+    from app.services import consultas
+    t = _tarjeta()
+    m = _gasto_de_cuenta(base, monto=30000)
+    m.fecha = date(2026, 10, 3); m.mes = "2026-10"
+    from app.db import db
+    db.session.commit()
+    hoy = date(2026, 10, 17)
+    antes = consultas.resumen_mes(hoy, "2026-10")
+    antes_total = antes["entrada"].gastado_hasta_hoy + antes["entrada"].comprometido_pendiente
+    client.post(f"/movimientos/{m.id}/editar", data=_datos_edicion(base, m, t, mes="2026-10"))
+    despues = consultas.resumen_mes(hoy, "2026-10")
+    assert despues["entrada"].gastado_hasta_hoy + despues["entrada"].comprometido_pendiente == antes_total
+    assert despues["entrada"].gastado_hasta_hoy == antes["entrada"].gastado_hasta_hoy - 30000
+    assert despues["tarjetas"].por_pagar == 30000

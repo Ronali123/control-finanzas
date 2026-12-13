@@ -2,7 +2,8 @@
    Se incluye en el registro rápido y en el formulario de gasto. `valores` trae lo ya escrito (si existe). #}
 {% set v = valores if valores is defined and valores else {} %}
 {% set medio = v.get('medio') or 'cuenta' %}
-{% set permitir_tarjeta = tarjetas_activas and movimiento is not defined or tarjetas_activas and not movimiento %}
+{# al editar, solo un gasto de cuenta puede pasar a tarjeta (el formulario de edición solo trae gastos de cuenta) #}
+{% set permitir_tarjeta = tarjetas_activas and (movimiento is not defined or not movimiento or movimiento.tipo == 'gasto') %}
 <fieldset class="medio-pago" data-medio-pago>
   <legend class="etiqueta">Pagar con</legend>
   {% if permitir_tarjeta %}
