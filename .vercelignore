@@ -1,7 +1,7 @@
-data/
-tests/
+/data/
+/tests/
 .venv/
-instance/
+/instance/
 __pycache__/
 *.pyc
 .pytest_cache/
@@ -9,4 +9,4 @@ __pycache__/
 seed.py
 iniciar.bat
 traspasar_a_supabase.py
-escritorio/
+/escritorio/
